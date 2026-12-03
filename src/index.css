@@ -65,6 +65,9 @@
 
   body {
     @apply bg-background text-foreground font-body antialiased;
+    min-height: 100vh;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1,
@@ -91,6 +94,24 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+}
+
+@supports (padding: max(0px)) {
+  .app-shell-header {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+
+  .app-shell-main {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 

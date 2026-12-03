@@ -43,11 +43,13 @@ export default function AppShell({ children }) {
                 ? "Superadmin"
                 : "Settings";
     document.title = `${pageName} · ${isAkb ? sourceLabel : settings.app_name}`;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isAkb ? "#F97316" : "#0D9488");
   }, [isAkb, pathname, settings.app_name, sourceLabel]);
 
   return (
     <div
       data-source-mode={activeDataSource}
+      data-app-shell
       className={cn("min-h-screen", isAkb ? "bg-orange-50/70" : "bg-sky-50/70")}
       style={
         user?.background_image_url
@@ -60,8 +62,8 @@ export default function AppShell({ children }) {
           : undefined
       }
     >
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="app-shell-header sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1400px] flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3">
           <div className="flex items-center justify-between gap-3">
             <Link to="/" className="min-w-0 truncate font-heading text-sm font-bold text-foreground">
               {isAkb ? "AKB Center" : settings.app_name}
@@ -76,7 +78,7 @@ export default function AppShell({ children }) {
                       aria-pressed={activeDataSource === source}
                       onClick={() => setActiveDataSource(source)}
                       className={cn(
-                        "rounded-full px-3 py-1 text-[10px] font-bold uppercase transition-colors",
+                        "min-h-11 rounded-full px-3 py-2 text-[10px] font-bold uppercase transition-colors sm:min-h-0 sm:py-1",
                         activeDataSource === source ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary",
                       )}
                     >
@@ -94,7 +96,7 @@ export default function AppShell({ children }) {
               )}
             </div>
           </div>
-          <nav aria-label="Main navigation" className="flex items-center gap-1 overflow-x-auto">
+          <nav aria-label="Main navigation" className="no-scrollbar -mx-4 flex max-w-full items-center gap-1 overflow-x-auto px-4 sm:mx-0 sm:overflow-visible sm:px-0">
             {navItems.map((item) => {
               const active = item.exact
                 ? pathname === item.to
@@ -105,7 +107,7 @@ export default function AppShell({ children }) {
                   to={item.to}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                    "min-h-11 shrink-0 rounded-full px-3 py-2 text-xs font-semibold transition-colors sm:min-h-0 sm:py-1.5",
                     active ? "bg-primary text-white" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                   )}
                 >
@@ -120,7 +122,7 @@ export default function AppShell({ children }) {
                 aria-label={onlyMyCases ? "Show all cases" : "Show only my cases"}
                 onClick={() => setOnlyMyCases(!onlyMyCases)}
                 className={cn(
-                  "ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                  "ml-1 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-semibold transition-colors sm:min-h-0 sm:py-1.5",
                   onlyMyCases
                     ? "border-primary bg-primary text-white"
                     : "border-[#E2E8F0] bg-white text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -133,7 +135,7 @@ export default function AppShell({ children }) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-[1400px] px-4 py-5 sm:py-6">
+      <main className="app-shell-main mx-auto max-w-[1400px] px-4 py-5 sm:py-6">
         {syncStatus.error ? (
           <div
             role="alert"
