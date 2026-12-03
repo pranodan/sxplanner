@@ -27,7 +27,7 @@ export const supabaseAuthMiddleware = createMiddleware({ type: "function" })
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_source, calendar_click_behavior, background_image_url")
+      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_sources, calendar_click_behavior, background_image_url")
       .eq("id", authData.user.id)
       .maybeSingle();
 

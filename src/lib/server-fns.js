@@ -32,12 +32,6 @@ const caseFields = {
   implant: z.string().max(500).optional(),
 };
 
-const createCaseSchema = z.object(caseFields).strict();
-const updateCaseSchema = z.object({
-  id: z.string().min(1).max(200),
-  data: z.object(caseFields).partial().strict(),
-}).strict();
-
 const profilePatchSchema = z.object({
   background_image_url: z.string().max(2048),
 }).strict();
@@ -63,8 +57,11 @@ const userPatchSchema = z.object({
   role: z.enum(["user", "admin"]).optional(),
   mapped_consultant_name: z.string().max(200).nullable().optional(),
   can_view_all_cases: z.boolean().optional(),
-  data_source: z.enum(["kist", "akb"]).optional(),
+  data_sources: z.array(z.enum(["kist", "akb"])).min(1).max(2)
+    .refine((sources) => new Set(sources).size === sources.length, "Duplicate data sources are not allowed.")
+    .optional(),
 }).strict();
+const sourceSchema = z.object({ dataSource: z.enum(["kist", "akb"]) }).strict();
 
 function requireAdmin(user) {
   if (user.role !== "admin") throw new Error("Administrator access is required.");
@@ -72,27 +69,35 @@ function requireAdmin(user) {
 
 export const listCases = createServerFn({ method: "GET" })
   .middleware([supabaseAuthMiddleware])
-  .handler(({ context }) => listSheetCases(context.user));
+  .validator(sourceSchema)
+  .handler(({ data, context }) => listSheetCases(data.dataSource, context.user, context.accessToken));
 
 export const getCase = createServerFn({ method: "GET" })
   .middleware([supabaseAuthMiddleware])
-  .validator(z.object({ id: z.string().min(1).max(200) }).strict())
-  .handler(({ data, context }) => getSheetCase(data.id, context.user));
+  .validator(z.object({ id: z.string().min(1).max(200), dataSource: z.enum(["kist", "akb"]) }).strict())
+  .handler(({ data, context }) => getSheetCase(data.id, data.dataSource, context.user, context.accessToken));
 
 export const createCase = createServerFn({ method: "POST" })
   .middleware([supabaseAuthMiddleware])
-  .validator(createCaseSchema)
-  .handler(({ data, context }) => createSheetCase(data, context.user));
+  .validator(z.object({ dataSource: z.enum(["kist", "akb"]), ...caseFields }).strict())
+  .handler(({ data, context }) => {
+    const { dataSource, ...record } = data;
+    return createSheetCase(record, dataSource, context.user, context.accessToken);
+  });
 
 export const updateCase = createServerFn({ method: "POST" })
   .middleware([supabaseAuthMiddleware])
-  .validator(updateCaseSchema)
-  .handler(({ data, context }) => updateSheetCase(data.id, data.data, context.user));
+  .validator(z.object({
+    id: z.string().min(1).max(200),
+    dataSource: z.enum(["kist", "akb"]),
+    data: z.object(caseFields).partial().strict(),
+  }).strict())
+  .handler(({ data, context }) => updateSheetCase(data.id, data.data, data.dataSource, context.user, context.accessToken));
 
 export const deleteCase = createServerFn({ method: "POST" })
   .middleware([supabaseAuthMiddleware])
-  .validator(z.object({ id: z.string().min(1).max(200) }).strict())
-  .handler(({ data, context }) => deleteSheetCase(data.id, context.user));
+  .validator(z.object({ id: z.string().min(1).max(200), dataSource: z.enum(["kist", "akb"]) }).strict())
+  .handler(({ data, context }) => deleteSheetCase(data.id, data.dataSource, context.user, context.accessToken));
 
 export const updateMyProfile = createServerFn({ method: "POST" })
   .middleware([supabaseAuthMiddleware])
@@ -138,7 +143,7 @@ export const listUsers = createServerFn({ method: "GET" })
     requireAdmin(context.user);
     const { data, error } = await getSupabaseUserClient(context.accessToken)
       .from("profiles")
-      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_source")
+      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_sources")
       .order("email");
     if (error) throw new Error("Could not load team members.");
     return data;
@@ -154,7 +159,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       .from("profiles")
       .update({ ...patch, updated_at: new Date().toISOString() })
       .eq("id", id)
-      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_source")
+      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_sources")
       .single();
     if (error) throw new Error("Could not update team access.");
     return profile;

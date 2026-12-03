@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/AuthContext";
 import { usePrintTemplate } from "@/lib/usePrintTemplate";
 import { useClinical } from "@/lib/useClinical";
 import TemplateEditor from "@/components/admin/TemplateEditor";
@@ -32,7 +33,8 @@ const SAMPLE = {
 };
 
 function TemplatePage() {
-  const { template, loading, save } = usePrintTemplate();
+  const { template, loading, save, dataSource } = usePrintTemplate();
+  const { dataSources } = useAuth();
   const { cases } = useClinical();
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState(template);
@@ -56,6 +58,15 @@ function TemplatePage() {
   };
 
   if (loading) return <p className="py-10 text-center text-xs text-muted-foreground">Loading template…</p>;
+  if (dataSource === "akb") {
+    return (
+      <div className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950">
+        AKB Center uses its dedicated admission appointment print workflow, including selectable pre-operative
+        instructions. The KIST template editor applies only to KIST cases.
+        {dataSources.includes("kist") ? " Switch to the KIST workspace to edit it." : " This account has no KIST workspace access."}
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

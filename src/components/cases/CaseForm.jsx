@@ -14,6 +14,7 @@ import {
   caseRuleWarnings,
 } from "@/lib/clinical";
 import { useAppSettings } from "@/lib/appSettings";
+import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 
 const EMPTY = {
@@ -114,8 +115,11 @@ function Checks({ options, value, onChange }) {
 
 export default function CaseForm({ initial, onSubmit, onCancel, submitting, existingCases = [] }) {
   const { settings } = useAppSettings();
+  const { activeDataSource } = useAuth();
+  const isAkb = activeDataSource === "akb";
   const [form, setForm] = useState(() => ({ ...EMPTY, ...(initial || {}) }));
   const [errors, setErrors] = useState({});
+  const consultantOptions = [...new Set(existingCases.map((item) => item.consultant).filter(Boolean))];
   const warnings = initial ? [] : caseRuleWarnings(form, existingCases, settings);
 
   const set = (key, value) => {
@@ -137,10 +141,14 @@ export default function CaseForm({ initial, onSubmit, onCancel, submitting, exis
       ["anesthesia", "Select the type of anesthesia"],
       ["npo_status", "Select the NPO status"],
       ["contact_number", "Contact number is required"],
-      ["financial_coverage", "Select the financial coverage"],
-      ["referral_application", "Referral application is required"],
-      ["implant", "Implant is required"],
     ];
+    if (!isAkb) {
+      required.push(
+        ["financial_coverage", "Select the financial coverage"],
+        ["referral_application", "Referral application is required"],
+        ["implant", "Implant is required"],
+      );
+    }
     required.forEach(([key, message]) => {
       if (!String(form[key] || "").trim()) next[key] = message;
     });
@@ -174,7 +182,7 @@ export default function CaseForm({ initial, onSubmit, onCancel, submitting, exis
       package_type: form.package_type.trim(),
     };
     if (!payload.chronic_diseases.includes("Any other (mention)")) payload.chronic_disease_other = "";
-    if (!payload.graft_harvest.includes("Other (mention)")) payload.graft_other = "";
+    if (!isAkb && !payload.graft_harvest.includes("Other (mention)")) payload.graft_other = "";
     onSubmit(payload);
   };
 
@@ -236,14 +244,29 @@ export default function CaseForm({ initial, onSubmit, onCancel, submitting, exis
       <section className="space-y-3.5 rounded-xl border border-[#E2E8F0] bg-card p-3.5">
         <h2 className="font-heading text-sm font-bold">Surgery</h2>
         <Field label="Consultant in charge" required error={errors.consultant}>
-          <select className={inputCls} value={form.consultant} onChange={(e) => set("consultant", e.target.value)}>
-            <option value="">Select consultant</option>
-            {CONSULTANT_NAMES.map((name) => (
-              <option key={name} value={name}>
-                {consultantMeta(name, settings).short}
-              </option>
-            ))}
-          </select>
+          {isAkb ? (
+            <>
+              <input
+                className={inputCls}
+                list="akb-consultant-options"
+                value={form.consultant}
+                onChange={(e) => set("consultant", e.target.value)}
+                placeholder="Consultant name"
+              />
+              <datalist id="akb-consultant-options">
+                {consultantOptions.map((name) => <option key={name} value={name} />)}
+              </datalist>
+            </>
+          ) : (
+            <select className={inputCls} value={form.consultant} onChange={(e) => set("consultant", e.target.value)}>
+              <option value="">Select consultant</option>
+              {CONSULTANT_NAMES.map((name) => (
+                <option key={name} value={name}>
+                  {consultantMeta(name, settings).short}
+                </option>
+              ))}
+            </select>
+          )}
         </Field>
         <Field label="Date of surgery" required error={errors.surgery_date}>
           <input type="date" className={inputCls} value={form.surgery_date} onChange={(e) => set("surgery_date", e.target.value)} />
@@ -257,9 +280,14 @@ export default function CaseForm({ initial, onSubmit, onCancel, submitting, exis
         <Field label="Graft harvest" required error={errors.graft_harvest}>
           <Checks options={GRAFT_OPTIONS} value={form.graft_harvest} onChange={(v) => set("graft_harvest", v)} />
         </Field>
-        {form.graft_harvest.includes("Other (mention)") ? (
+        {form.graft_harvest.includes("Other (mention)") && !isAkb ? (
           <Field label="Mention the graft" required error={errors.graft_other}>
             <input className={inputCls} value={form.graft_other} onChange={(e) => set("graft_other", e.target.value)} placeholder="e.g. Achilles allograft" />
+          </Field>
+        ) : null}
+        {isAkb ? (
+          <Field label="Any specific mention">
+            <input className={inputCls} value={form.graft_other} onChange={(e) => set("graft_other", e.target.value)} placeholder="Additional note" />
           </Field>
         ) : null}
       </section>
@@ -272,15 +300,19 @@ export default function CaseForm({ initial, onSubmit, onCancel, submitting, exis
         <Field label="NPO status" required error={errors.npo_status}>
           <Pills options={NPO_OPTIONS} value={form.npo_status} onChange={(v) => set("npo_status", v)} />
         </Field>
-        <Field label="Financial coverage" required error={errors.financial_coverage}>
-          <Pills options={COVERAGE_OPTIONS} value={form.financial_coverage} onChange={(v) => set("financial_coverage", v)} />
-        </Field>
-        <Field label="Package type" hint="Only optional field on this form">
-          <input className={inputCls} value={form.package_type} onChange={(e) => set("package_type", e.target.value)} placeholder="e.g. Package B" />
-        </Field>
-        <Field label="Referral application" required error={errors.referral_application}>
-          <input className={inputCls} value={form.referral_application} onChange={(e) => set("referral_application", e.target.value)} placeholder="Referring clinician / application" />
-        </Field>
+        {!isAkb ? (
+          <>
+            <Field label="Financial coverage" required error={errors.financial_coverage}>
+              <Pills options={COVERAGE_OPTIONS} value={form.financial_coverage} onChange={(v) => set("financial_coverage", v)} />
+            </Field>
+            <Field label="Package type" hint="Only optional field on this form">
+              <input className={inputCls} value={form.package_type} onChange={(e) => set("package_type", e.target.value)} placeholder="e.g. Package B" />
+            </Field>
+            <Field label="Referral application" required error={errors.referral_application}>
+              <input className={inputCls} value={form.referral_application} onChange={(e) => set("referral_application", e.target.value)} placeholder="Referring clinician / application" />
+            </Field>
+          </>
+        ) : null}
       </section>
 
       <div className="fixed bottom-0 left-0 right-0 z-30 flex items-center gap-2 border-t border-[#E2E8F0] bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-3 backdrop-blur-md md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">

@@ -34,17 +34,25 @@ function Stat({ label, value, hint }) {
 function AnalyticsPage() {
   const { user } = useAuth();
   const { settings } = useAppSettings();
-  const { cases: allCases } = useClinical();
+  const { cases: allCases, dataSource } = useClinical();
   const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
+  const sourceColor = dataSource === "akb" ? "#EA580C" : "#2563EB";
   const today = todayISO();
 
   const monthKey = today.slice(0, 7);
   const thisMonth = cases.filter((c) => (c.surgery_date || "").startsWith(monthKey));
   const nextWeek = cases.filter((c) => c.surgery_date >= today && c.surgery_date <= addDays(today, 7));
 
-  const perConsultant = CONSULTANTS.map((c) => {
-    const meta = consultantMeta(c.name, settings);
-    return { name: meta.short, value: cases.filter((x) => x.consultant === c.name).length, color: meta.color };
+  const consultantNames = dataSource === "akb"
+    ? [...new Set(cases.map((item) => item.consultant).filter(Boolean))]
+    : CONSULTANTS.map((consultant) => consultant.name);
+  const perConsultant = consultantNames.map((name) => {
+    const meta = consultantMeta(name, settings);
+    return {
+      name: meta.short,
+      value: cases.filter((item) => item.consultant === name).length,
+      color: meta.color,
+    };
   });
 
   const trend = useMemo(() => {
@@ -65,7 +73,10 @@ function AnalyticsPage() {
   const heavyDays = highLoadDates(cases, settings.daily_workload_limit);
   const incomplete = cases.filter((c) => missingFields(c).length > 0);
 
-  const anesthesia = ["GA", "SAB", "IVA", "Regional (Block)"].map((label) => ({
+  const anesthesiaLabels = dataSource === "akb"
+    ? [...new Set(cases.map((item) => item.anesthesia).filter(Boolean))]
+    : ["GA", "SAB", "IVA", "Regional (Block)"];
+  const anesthesia = anesthesiaLabels.map((label) => ({
     label,
     value: cases.filter((c) => c.anesthesia === label).length,
   }));
@@ -92,8 +103,8 @@ function AnalyticsPage() {
               <AreaChart data={trend} margin={{ top: 6, right: 4, left: 4, bottom: 0 }}>
                 <defs>
                   <linearGradient id="caseload" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0D9488" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#0D9488" stopOpacity={0.02} />
+                    <stop offset="0%" stopColor={sourceColor} stopOpacity={0.35} />
+                    <stop offset="100%" stopColor={sourceColor} stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
@@ -102,7 +113,7 @@ function AnalyticsPage() {
                   formatter={(value, name) => [value, String(name).toUpperCase()]}
                   contentStyle={{ borderRadius: 10, border: "1px solid #E2E8F0", fontSize: 11 }}
                 />
-                <Area type="monotone" dataKey="value" stroke="#0D9488" strokeWidth={2} fill="url(#caseload)" />
+                <Area type="monotone" dataKey="value" stroke={sourceColor} strokeWidth={2} fill="url(#caseload)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>

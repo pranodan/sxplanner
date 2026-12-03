@@ -22,8 +22,8 @@ function readCache(key) {
 }
 
 export function useClinical() {
-  const { user } = useAuth();
-  const dataSource = user?.data_source || "kist";
+  const { user, activeDataSource } = useAuth();
+  const dataSource = activeDataSource || "kist";
   const cacheKey = user?.id ? `${CACHE_KEY}:${user.id}:${dataSource}` : null;
   const [cases, setCases] = useState([]);
   const [casesSource, setCasesSource] = useState(null);
@@ -42,7 +42,7 @@ export function useClinical() {
     }
     setSyncState({ syncing: true, error: null });
     try {
-      const items = await listCases();
+      const items = await listCases({ data: { dataSource } });
       if (currentRequestId !== requestId.current) return;
       if (!Array.isArray(items)) throw new Error("The case service returned an invalid response.");
       setCases(items);
@@ -103,21 +103,22 @@ export function useClinical() {
     loading: loading || !sourceLoaded,
     refresh,
     cachedAt: sourceLoaded ? cachedAt : null,
+    dataSource,
   };
 }
 
-export function createCase(data) {
-  return createCaseFn({ data });
+export function createCase(data, dataSource) {
+  return createCaseFn({ data: { ...data, dataSource } });
 }
 
-export function updateCase(id, data) {
-  return updateCaseFn({ data: { id, data } });
+export function updateCase(id, data, dataSource) {
+  return updateCaseFn({ data: { id, data, dataSource } });
 }
 
-export function deleteCase(id) {
-  return deleteCaseFn({ data: { id } });
+export function deleteCase(id, dataSource) {
+  return deleteCaseFn({ data: { id, dataSource } });
 }
 
-export function getCase(id) {
-  return getCaseFn({ data: { id } });
+export function getCase(id, dataSource) {
+  return getCaseFn({ data: { id, dataSource } });
 }

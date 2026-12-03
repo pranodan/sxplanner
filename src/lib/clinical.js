@@ -112,7 +112,7 @@ export const CRITICAL_FIELDS = [
 ];
 
 export function missingFields(c) {
-  return CRITICAL_FIELDS.filter((f) => !c?.[f.key]).map((f) => f.label);
+  return CRITICAL_FIELDS.filter((field) => !c?.[field.key]).map((field) => field.label);
 }
 
 export function visibleCases(cases, user) {
@@ -120,7 +120,7 @@ export function visibleCases(cases, user) {
   if (user.role === "admin" || user.can_view_all_cases === true) return cases;
   const mapped = user.mapped_consultant_name;
   if (!mapped) return [];
-  return cases.filter((c) => c.consultant === mapped);
+  return cases.filter((c) => String(c.consultant || "").trim().toUpperCase() === String(mapped).trim().toUpperCase());
 }
 
 export function byDate(cases) {

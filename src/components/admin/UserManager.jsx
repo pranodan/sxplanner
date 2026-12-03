@@ -94,7 +94,7 @@ export default function UserManager() {
         <div className="border-b border-[#E2E8F0] px-3.5 py-3">
           <h2 className="font-heading text-sm font-bold">Team access</h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Assign each user a sheet. Users only see cases from their assigned sheet and mapped consultant unless “view all cases” is on.
+            Assign KIST, AKB Center, or both. Users with both can switch their active workspace.
           </p>
         </div>
 
@@ -129,26 +129,37 @@ export default function UserManager() {
                 </div>
 
                 <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_180px_auto] sm:items-center">
-                  <select
+                  <input
+                    list={`consultants-${u.id}`}
+                    aria-label={`Mapped consultant for ${u.full_name || u.email}`}
                     value={u.mapped_consultant_name || ""}
-                    onChange={(e) => patch(u.id, { mapped_consultant_name: e.target.value })}
+                    onChange={(e) => setUsers((prev) => prev.map((user) => (
+                      user.id === u.id ? { ...user, mapped_consultant_name: e.target.value } : user
+                    )))}
+                    onBlur={(e) => patch(u.id, { mapped_consultant_name: e.target.value || null })}
+                    placeholder="No consultant mapped"
                     className={`${selectCls} uppercase`}
-                  >
-                    <option value="">No consultant mapped</option>
-                    {CONSULTANT_NAMES.map((n) => (
-                      <option key={n} value={n}>
-                        {consultantMeta(n, settings).short}
-                      </option>
+                  />
+                  <datalist id={`consultants-${u.id}`}>
+                    {CONSULTANT_NAMES.map((name) => (
+                      <option key={name} value={name}>{consultantMeta(name, settings).short}</option>
                     ))}
-                  </select>
+                  </datalist>
                   <select
-                    aria-label={`Data source for ${u.full_name || u.email}`}
-                    value={u.data_source || "kist"}
-                    onChange={(e) => patch(u.id, { data_source: e.target.value })}
+                    aria-label={`Data access for ${u.full_name || u.email}`}
+                    value={
+                      u.data_sources?.includes("kist") && u.data_sources?.includes("akb")
+                        ? "both"
+                        : u.data_sources?.includes("akb") ? "akb" : "kist"
+                    }
+                    onChange={(e) => patch(u.id, {
+                      data_sources: e.target.value === "both" ? ["kist", "akb"] : [e.target.value],
+                    })}
                     className={selectCls}
                   >
-                    <option value="kist">KIST data</option>
-                    <option value="akb">AKB Center data</option>
+                    <option value="kist">KIST only</option>
+                    <option value="akb">AKB Center only</option>
+                    <option value="both">Both workspaces</option>
                   </select>
                   <label className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
                     <Switch

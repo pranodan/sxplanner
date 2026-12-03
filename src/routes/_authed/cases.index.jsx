@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download, FileSpreadsheet, FileText, Plus } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
@@ -16,9 +16,10 @@ export const Route = createFileRoute("/_authed/cases/")({
 function CasesPage() {
   const { user } = useAuth();
   const { settings } = useAppSettings();
-  const { cases: allCases, loading } = useClinical();
+  const { cases: allCases, loading, dataSource } = useClinical();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
+  useEffect(() => setFilters(EMPTY_FILTERS), [dataSource]);
   const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
   const filtered = useMemo(() => applyFilters(cases, filters, searchMatches), [cases, filters]);
   const duplicates = useMemo(() => duplicateIds(cases, settings), [cases, settings]);
@@ -42,19 +43,19 @@ function CasesPage() {
         </Link>
       </div>
 
-      <CaseFilters filters={filters} onChange={setFilters} />
+      <CaseFilters filters={filters} onChange={setFilters} cases={cases} dataSource={dataSource} />
 
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => downloadCSV(sorted, "kist-cases.csv")}
+          onClick={() => downloadCSV(sorted, `${dataSource}-cases.csv`, dataSource)}
           className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 text-[12px] font-semibold"
         >
           <FileSpreadsheet className="h-3.5 w-3.5 text-primary" /> Excel / CSV
         </button>
         <button
           type="button"
-          onClick={() => downloadPDF(sorted, "KIST Case List")}
+          onClick={() => downloadPDF(sorted, `${dataSource === "akb" ? "AKB Center" : "KIST"} Case List`, dataSource)}
           className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 text-[12px] font-semibold"
         >
           <FileText className="h-3.5 w-3.5 text-primary" /> PDF

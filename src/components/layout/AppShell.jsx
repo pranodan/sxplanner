@@ -12,7 +12,7 @@ const BASE_NAV_ITEMS = [
 ];
 
 export default function AppShell({ children }) {
-  const { user } = useAuth();
+  const { user, dataSources, activeDataSource, setActiveDataSource } = useAuth();
   const { settings } = useAppSettings();
   const syncStatus = useSyncStatus();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -22,6 +22,8 @@ export default function AppShell({ children }) {
     ...(settings.show_analytics_tab ? [{ to: "/analytics", label: "Analytics" }] : []),
     ...(user?.role === "admin" ? [{ to: "/admin", label: "Admin" }] : []),
   ];
+  const isAkb = activeDataSource === "akb";
+  const sourceLabel = isAkb ? "AKB Center" : "KIST";
 
   useEffect(() => {
     const pageName =
@@ -36,16 +38,17 @@ export default function AppShell({ children }) {
               : pathname.startsWith("/admin")
                 ? "Superadmin"
                 : "Settings";
-    document.title = `${pageName} · ${settings.app_name}`;
-  }, [pathname, settings.app_name]);
+    document.title = `${pageName} · ${isAkb ? sourceLabel : settings.app_name}`;
+  }, [isAkb, pathname, settings.app_name, sourceLabel]);
 
   return (
     <div
-      className="min-h-screen bg-[#F8FAFC]"
+      data-source-mode={activeDataSource}
+      className={cn("min-h-screen", isAkb ? "bg-orange-50/70" : "bg-sky-50/70")}
       style={
         user?.background_image_url
           ? {
-              backgroundImage: `linear-gradient(rgba(248,250,252,0.82), rgba(248,250,252,0.82)), url(${JSON.stringify(user.background_image_url)})`,
+              backgroundImage: `linear-gradient(${isAkb ? "rgba(255,247,237,0.82)" : "rgba(239,246,255,0.82)"}, ${isAkb ? "rgba(255,247,237,0.82)" : "rgba(239,246,255,0.82)"}), url(${JSON.stringify(user.background_image_url)})`,
               backgroundAttachment: "fixed",
               backgroundPosition: "center",
               backgroundSize: "cover",
@@ -55,9 +58,38 @@ export default function AppShell({ children }) {
     >
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <Link to="/" className="shrink-0 font-heading text-sm font-bold text-foreground">
-            {settings.app_name}
-          </Link>
+          <div className="flex items-center justify-between gap-3">
+            <Link to="/" className="min-w-0 truncate font-heading text-sm font-bold text-foreground">
+              {isAkb ? "AKB Center" : settings.app_name}
+            </Link>
+            <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card/90 p-1" aria-label="Active data workspace">
+              {dataSources.includes("kist") && dataSources.includes("akb") ? (
+                <>
+                  {["kist", "akb"].map((source) => (
+                    <button
+                      key={source}
+                      type="button"
+                      aria-pressed={activeDataSource === source}
+                      onClick={() => setActiveDataSource(source)}
+                      className={cn(
+                        "rounded-full px-3 py-1 text-[10px] font-bold uppercase transition-colors",
+                        activeDataSource === source ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary",
+                      )}
+                    >
+                      {source === "akb" ? (
+                        <>
+                          <span className="sm:hidden">AKB</span>
+                          <span className="hidden sm:inline">AKB Center</span>
+                        </>
+                      ) : "KIST"}
+                    </button>
+                  ))}
+                </>
+              ) : (
+                <span className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-primary">{sourceLabel} workspace</span>
+              )}
+            </div>
+          </div>
           <nav aria-label="Main navigation" className="flex items-center gap-1 overflow-x-auto">
             {navItems.map((item) => {
               const active = item.exact

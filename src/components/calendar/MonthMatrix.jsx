@@ -1,10 +1,12 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CONSULTANTS, consultantMeta, monthGrid, monthLabel, todayISO, weekdayHeaders } from "@/lib/clinical";
+import { useAuth } from "@/lib/AuthContext";
 import { useAppSettings } from "@/lib/appSettings";
 import { cn } from "@/lib/utils";
 
 export default function MonthMatrix({ year, month, onNavigate, casesByDate, selectedDate, onSelectDate, compact = false }) {
   const { settings } = useAppSettings();
+  const { activeDataSource } = useAuth();
   const today = todayISO();
   const days = monthGrid(year, month);
   const inMonth = (iso) => Number(iso.slice(5, 7)) - 1 === month;
@@ -108,10 +110,13 @@ export default function MonthMatrix({ year, month, onNavigate, casesByDate, sele
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#E2E8F0] pt-2.5">
-        {CONSULTANTS.map((c) => {
-          const meta = consultantMeta(c.name, settings);
+        {(activeDataSource === "akb"
+          ? [...new Set([...casesByDate.values()].flat().map((item) => item.consultant).filter(Boolean))]
+          : CONSULTANTS.map((consultant) => consultant.name)
+        ).map((name) => {
+          const meta = consultantMeta(name, settings);
           return (
-            <span key={c.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground uppercase">
+            <span key={name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground uppercase">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} />
               {meta.short}
             </span>

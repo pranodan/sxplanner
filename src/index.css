@@ -10,20 +10,20 @@
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 175 84% 32%;
+    --primary: 217 91% 50%;
     --primary-foreground: 0 0% 100%;
     --secondary: 210 40% 96%;
     --secondary-foreground: 222 47% 11%;
     --muted: 210 40% 96%;
     --muted-foreground: 215 19% 35%;
-    --accent: 174 60% 95%;
-    --accent-foreground: 175 84% 26%;
+    --accent: 214 95% 93%;
+    --accent-foreground: 221 83% 38%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 175 84% 32%;
-    --chart-1: 175 84% 32%;
+    --ring: 217 91% 50%;
+    --chart-1: 217 91% 50%;
     --chart-2: 243 75% 59%;
     --chart-3: 217 91% 60%;
     --chart-4: 262 83% 58%;
@@ -35,12 +35,26 @@
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 222 47% 11%;
-    --sidebar-primary: 175 84% 32%;
+    --sidebar-primary: 217 91% 50%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 40% 96%;
+    --sidebar-accent: 214 95% 93%;
     --sidebar-accent-foreground: 222 47% 11%;
     --sidebar-border: 214 32% 91%;
-    --sidebar-ring: 175 84% 32%;
+    --sidebar-ring: 217 91% 50%;
+  }
+
+  [data-source-mode="akb"] {
+    --primary: 24 95% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 30 100% 95%;
+    --secondary-foreground: 24 60% 22%;
+    --accent: 32 100% 91%;
+    --accent-foreground: 24 80% 30%;
+    --ring: 24 95% 50%;
+    --chart-1: 24 95% 50%;
+    --sidebar-primary: 24 95% 50%;
+    --sidebar-accent: 32 100% 91%;
+    --sidebar-ring: 24 95% 50%;
   }
 }
 

@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 import { createCase, useClinical } from "@/lib/useClinical";
+import { useAuth } from "@/lib/AuthContext";
 import CaseForm from "@/components/cases/CaseForm";
 
 export const Route = createFileRoute("/_authed/cases/new")({
@@ -11,13 +12,14 @@ export const Route = createFileRoute("/_authed/cases/new")({
 
 function NewCasePage() {
   const navigate = useNavigate();
-  const { cases } = useClinical();
+  const { cases, dataSource } = useClinical();
+  const { activeDataSource } = useAuth();
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (payload) => {
     setSubmitting(true);
     try {
-      await createCase(payload);
+      await createCase(payload, dataSource);
       toast.success("Case saved to the schedule");
       navigate({ to: "/calendar", search: { date: payload.surgery_date } });
     } catch (err) {
@@ -38,8 +40,10 @@ function NewCasePage() {
           <ChevronLeft className="h-4 w-4" />
         </button>
         <div>
-          <h1 className="font-heading text-lg font-bold leading-tight">New surgical entry</h1>
-          <p className="text-[11px] text-muted-foreground">All fields required except package type.</p>
+          <h1 className="font-heading text-lg font-bold leading-tight">{activeDataSource === "akb" ? "New AKB Center entry" : "New KIST entry"}</h1>
+          <p className="text-[11px] text-muted-foreground">
+            {activeDataSource === "akb" ? "Fields are tailored to the AKB Center sheet." : "All fields required except package type."}
+          </p>
         </div>
       </div>
 

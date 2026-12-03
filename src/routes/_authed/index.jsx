@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authed/")({
 function DashboardPage() {
   const { user } = useAuth();
   const { settings } = useAppSettings();
-  const { cases: allCases, loading } = useClinical();
+  const { cases: allCases, loading, dataSource } = useClinical();
   const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
 
   const today = todayISO();
@@ -37,7 +37,7 @@ function DashboardPage() {
       upcoming: cases.filter((c) => c.surgery_date >= today && c.surgery_date <= weekEnd).length,
       attention: cases.filter((c) => duplicates.has(c.id) || missingFields(c).length > 0).length,
     };
-  }, [cases, duplicates, today]);
+  }, [cases, dataSource, duplicates, today]);
 
   const navigateMonth = (delta) => {
     if (delta === 0) {
@@ -67,7 +67,9 @@ function DashboardPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">{fmtLong(today)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+            {dataSource === "akb" ? "AKB Center" : "KIST"} · {fmtLong(today)}
+          </p>
           <h1 className="mt-0.5 font-heading text-[clamp(1.5rem,4vw,2.25rem)] font-bold leading-tight">
             Good day{user?.full_name ? `, ${user.full_name.replace(/(Prof\.|Dr\.)\s*/g, "").split(" ")[0]}` : ""}
           </h1>
@@ -96,15 +98,17 @@ function DashboardPage() {
         </div>
 
         <div className="space-y-3 lg:col-span-4">
-          <div className="rounded-xl border border-[#E2E8F0] bg-gradient-to-br from-[#0D9488] to-[#0F766E] p-4 text-white">
+          <div className="rounded-xl border border-[#E2E8F0] bg-primary p-4 text-white">
             <Stethoscope className="h-5 w-5 opacity-80" />
             <p className="mt-2 font-heading text-sm font-bold">Surgical entry</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-white/80">Record a new patient case with all 18 clinical fields.</p>
-            <Link to="/cases/new" className="mt-3 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-[#0F766E]">
+            <p className="mt-1 text-[11px] leading-relaxed text-white/80">
+              {dataSource === "akb" ? "Create an entry using AKB Center fields." : "Record a new patient case with all 18 clinical fields."}
+            </p>
+            <Link to="/cases/new" className="mt-3 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-primary">
               <Plus className="h-3 w-3" /> Start entry
             </Link>
           </div>
-          <StatsPanel cases={cases} />
+          <StatsPanel cases={cases} dataSource={dataSource} />
         </div>
       </div>
     </div>

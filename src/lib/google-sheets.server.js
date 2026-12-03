@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { google } from "googleapis";
+import { getSupabaseUserClient } from "@/lib/supabase.server";
 
 export const CASE_COLUMNS = [
   "id",
@@ -30,47 +31,69 @@ export const CASE_COLUMNS = [
 ];
 
 const ARRAY_COLUMNS = new Set(["chronic_diseases", "graft_harvest"]);
-const SOURCE_FIELD_HEADERS = {
-  created_date: ["Timestamp"],
-  patient_name: ["Name of the patient", "Name of patient"],
-  patient_age: ["Age of the Patient"],
-  sex: ["Sex"],
-  consultant: ["Consultant in charge"],
-  chronic_diseases: ["Any Chronic Diseases"],
-  chronic_disease_other: [],
-  diagnosis: ["Diagnosis"],
-  surgery_date: ["Date of Surgery"],
-  side: ["Side to be operated"],
-  procedure: ["Procedure"],
-  anesthesia: ["Type of Anesthesia"],
-  npo_status: ["NPO status"],
-  graft_harvest: ["Graft Harvest"],
-  graft_other: ["Any specific Mention"],
-  contact_number: ["Contact Number"],
-  financial_coverage: ["Financial Coverage"],
-  package_type: ["Package Type"],
-  referral_application: ["Referral application"],
-  implant: ["Implant"],
+const SOURCE_FIELD_COLUMNS = {
+  kist: {
+    created_date: 0,
+    patient_name: 1,
+    patient_age: 2,
+    sex: 3,
+    consultant: 4,
+    chronic_diseases: 5,
+    diagnosis: 6,
+    surgery_date: 7,
+    side: 8,
+    procedure: 9,
+    anesthesia: 10,
+    npo_status: 11,
+    graft_harvest: 12,
+    contact_number: 13,
+    financial_coverage: 14,
+    package_type: 15,
+    referral_application: 16,
+    implant: 17,
+  },
+  akb: {
+    created_date: 0,
+    patient_name: 1,
+    sex: 3,
+    diagnosis: 4,
+    surgery_date: 5,
+    side: 6,
+    procedure: 7,
+    contact_number: 8,
+    graft_other: 9,
+    consultant: 10,
+    patient_age: 11,
+    graft_harvest: 12,
+    anesthesia: 13,
+    chronic_diseases: 14,
+    npo_status: 15,
+  },
 };
 const REQUIRED_SOURCE_FIELDS = ["created_date", "patient_name", "consultant", "surgery_date", "procedure"];
+const SOURCE_COLUMN_COUNTS = { kist: 18, akb: 16 };
 const METADATA_HEADERS = ["id", "chronic_disease_other", "graft_other", "created_by_id", "updated_date", "deleted_at"];
 const AKB_DEFAULT_SPREADSHEET_ID = "1nNcbIf7X9FjWCFY7c9y28ano47DPqm7bM51JZRZ-0lY";
 const APP_DATA_HEADER = "app_data";
 const READ_RANGE = "A1:AZ";
+const AKB_READ_RANGE = "A1:P";
 let sheetsClientPromise;
 
-function getSpreadsheetConfig(user) {
-  if (user.data_source === "akb") {
+function assertSourceAccess(user, dataSource) {
+  const allowed = Array.isArray(user.data_sources) ? user.data_sources : [];
+  if (!allowed.includes(dataSource)) {
+    throw new Error("You do not have access to that data source.");
+  }
+}
+
+function getSpreadsheetConfig(dataSource) {
+  if (dataSource === "akb") {
     return {
       dataSource: "akb",
       spreadsheetId: process.env.AKB_GOOGLE_SHEETS_SPREADSHEET_ID || AKB_DEFAULT_SPREADSHEET_ID,
       tab: process.env.AKB_GOOGLE_SHEETS_TAB || "Form Responses 1",
     };
   }
-  if (user.data_source && user.data_source !== "kist") {
-    throw new Error("The assigned Google Sheets data source is invalid.");
-  }
-
   const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
   if (!spreadsheetId) throw new Error("GOOGLE_SHEETS_SPREADSHEET_ID is not configured.");
   return {
@@ -190,15 +213,17 @@ function parseAppData(value, rowNumber) {
   return parsed;
 }
 
-function createSheetLayout(headers) {
+function createSheetLayout(headers, dataSource) {
   const normalizedHeaders = headers.map(normalizeHeader);
+  if (headers.length < SOURCE_COLUMN_COUNTS[dataSource]) {
+    throw new Error(`The ${dataSource.toUpperCase()} sheet must include columns A:${columnName(SOURCE_COLUMN_COUNTS[dataSource])}.`);
+  }
+  const fieldColumns = SOURCE_FIELD_COLUMNS[dataSource];
   const sourceIndexes = Object.fromEntries(
-    Object.entries(SOURCE_FIELD_HEADERS).map(([field, aliases]) => {
-      const index = aliases.length
-        ? normalizedHeaders.findIndex((header) => aliases.some((alias) => header === normalizeHeader(alias)))
-        : -1;
-      return [field, index === -1 ? null : index];
-    }),
+    Object.keys(SOURCE_FIELD_COLUMNS.kist).map((field) => [
+      field,
+      Object.prototype.hasOwnProperty.call(fieldColumns, field) ? fieldColumns[field] : null,
+    ]),
   );
   const missingRequired = REQUIRED_SOURCE_FIELDS.filter((field) => sourceIndexes[field] === null);
   if (missingRequired.length) {
@@ -208,12 +233,12 @@ function createSheetLayout(headers) {
   const metadataIndexes = Object.fromEntries(
     METADATA_HEADERS.map((header) => [header, normalizedHeaders.indexOf(normalizeHeader(header))]),
   );
-  const needsAppData = Object.keys(SOURCE_FIELD_HEADERS).some(
+  const needsAppData = Object.keys(SOURCE_FIELD_COLUMNS.kist).some(
     (field) => sourceIndexes[field] === null && metadataIndexes[field] === -1,
   );
   if (needsAppData) metadataIndexes[APP_DATA_HEADER] = normalizedHeaders.indexOf(normalizeHeader(APP_DATA_HEADER));
 
-  const appDataFields = Object.keys(SOURCE_FIELD_HEADERS).filter(
+  const appDataFields = Object.keys(SOURCE_FIELD_COLUMNS.kist).filter(
     (field) => sourceIndexes[field] === null && metadataIndexes[field] === -1,
   );
   return { sourceIndexes, metadataIndexes, appDataFields, width: headers.length };
@@ -226,7 +251,7 @@ function fromRow(row, rowNumber, layout) {
     ? {}
     : parseAppData(row[appDataIndex], rowNumber);
 
-  for (const field of Object.keys(SOURCE_FIELD_HEADERS)) {
+  for (const field of Object.keys(SOURCE_FIELD_COLUMNS.kist)) {
     const sourceIndex = layout.sourceIndexes[field];
     const metadataIndex = layout.metadataIndexes[field];
     const value = sourceIndex !== null
@@ -240,7 +265,7 @@ function fromRow(row, rowNumber, layout) {
   }
   for (const header of METADATA_HEADERS) {
     const index = layout.metadataIndexes[header];
-    if (SOURCE_FIELD_HEADERS[header] && layout.sourceIndexes[header] !== null) continue;
+    if (Object.prototype.hasOwnProperty.call(SOURCE_FIELD_COLUMNS.kist, header) && layout.sourceIndexes[header] !== null) continue;
     record[header] = index !== undefined && index >= 0 ? row[index] ?? "" : "";
   }
   layout.appDataFields.forEach((field) => {
@@ -257,7 +282,10 @@ function toRow(record, layout, originalRow = []) {
   for (const header of METADATA_HEADERS) {
     const index = layout.metadataIndexes[header];
     if (index === undefined || index < 0) continue;
-    if (SOURCE_FIELD_HEADERS[header] && layout.sourceIndexes[header] !== null) continue;
+    if (
+      Object.prototype.hasOwnProperty.call(SOURCE_FIELD_COLUMNS.kist, header)
+      && layout.sourceIndexes[header] !== null
+    ) continue;
     row[index] = serializeCell(record[header]);
   }
   const appDataIndex = layout.metadataIndexes[APP_DATA_HEADER];
@@ -274,12 +302,65 @@ function hasSourceData(row, layout) {
   );
 }
 
-async function readSheet(user) {
+function fingerprintRow(row, layout) {
+  const fields = Object.entries(layout.sourceIndexes).map(([field, index]) => [
+    field,
+    index === null ? "" : row[index] ?? "",
+  ]);
+  return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+}
+
+function stableUUID(value) {
+  const bytes = createHash("sha256").update(value).digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+async function loadAkbMetadata(accessToken) {
+  const { data, error } = await getSupabaseUserClient(accessToken)
+    .from("sheet_case_metadata")
+    .select("id, row_number, row_fingerprint, consultant, created_by_id, updated_date, deleted_at, app_data")
+    .eq("data_source", "akb");
+  if (error) throw new Error("Could not load AKB case metadata.");
+  return new Map((data || []).map((metadata) => [metadata.row_number, metadata]));
+}
+
+async function saveAkbMetadata(record, rowNumber, rowFingerprint, layout, accessToken) {
+  const appData = Object.fromEntries(
+    layout.appDataFields.map((field) => [field, record[field] ?? ""]),
+  );
+  const { error } = await getSupabaseUserClient(accessToken)
+    .from("sheet_case_metadata")
+    .upsert({
+      id: record.id,
+      data_source: "akb",
+      row_number: rowNumber,
+      row_fingerprint: rowFingerprint,
+      consultant: String(record.consultant ?? ""),
+      created_by_id: record.created_by_id || null,
+      updated_date: record.updated_date || null,
+      deleted_at: record.deleted_at || null,
+      app_data: appData,
+    }, { onConflict: "data_source,row_number" });
+  if (error) throw new Error("Could not save AKB case metadata.");
+}
+
+function appendedRowNumber(response) {
+  const range = String(response.data.updates?.updatedRange || "");
+  const match = range.match(/![A-Z]+(\d+)(?::|$)/);
+  if (!match) throw new Error("Google Sheets did not return the appended row number.");
+  return Number(match[1]);
+}
+
+async function readSheet(dataSource, user, accessToken) {
+  assertSourceAccess(user, dataSource);
   const sheets = await getSheetsClient();
-  const { spreadsheetId, tab, dataSource } = getSpreadsheetConfig(user);
+  const { spreadsheetId, tab } = getSpreadsheetConfig(dataSource);
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: getSheetRange(tab, READ_RANGE),
+    range: getSheetRange(tab, dataSource === "akb" ? AKB_READ_RANGE : READ_RANGE),
     valueRenderOption: "UNFORMATTED_VALUE",
     dateTimeRenderOption: "SERIAL_NUMBER",
   });
@@ -290,7 +371,36 @@ async function readSheet(user) {
   }
 
   const headers = values[0].map((value) => String(value ?? "").trim());
-  let layout = createSheetLayout(headers);
+  let layout = createSheetLayout(headers, dataSource);
+  if (dataSource === "akb") {
+    layout.metadataIndexes = Object.fromEntries(METADATA_HEADERS.map((header) => [header, -1]));
+    layout.metadataIndexes[APP_DATA_HEADER] = -1;
+    layout.appDataFields = Object.keys(SOURCE_FIELD_COLUMNS.kist).filter((field) => layout.sourceIndexes[field] === null);
+    layout.width = headers.length;
+    const metadataByRow = await loadAkbMetadata(accessToken);
+    const rows = values
+      .slice(1)
+      .map((row, index) => {
+        const rowNumber = index + 2;
+        const record = fromRow(row, rowNumber, layout);
+        const rowFingerprint = fingerprintRow(row, layout);
+        const saved = metadataByRow.get(rowNumber);
+        const metadata = saved?.row_fingerprint === rowFingerprint ? saved : null;
+        const appData = metadata?.app_data || {};
+        for (const field of layout.appDataFields) {
+          if (appData[field] !== undefined) record[field] = appData[field];
+        }
+        record.id = metadata?.id || stableUUID(`akb:${rowNumber}:${rowFingerprint}`);
+        record.created_by_id = metadata?.created_by_id || "";
+        record.updated_date = metadata?.updated_date || record.created_date;
+        record.deleted_at = metadata?.deleted_at || "";
+        record._rowFingerprint = rowFingerprint;
+        return record;
+      })
+      .filter((record) => hasSourceData(record._rawRow, layout));
+    return { sheets, spreadsheetId, tab, dataSource, layout, rows };
+  }
+
   const missingMetadata = METADATA_HEADERS.filter((header) => layout.metadataIndexes[header] < 0);
   if (layout.appDataFields.length && layout.metadataIndexes[APP_DATA_HEADER] < 0) {
     missingMetadata.push(APP_DATA_HEADER);
@@ -305,7 +415,7 @@ async function readSheet(user) {
       requestBody: { values: [missingMetadata] },
     });
     headers.push(...missingMetadata);
-    layout = createSheetLayout(headers);
+    layout = createSheetLayout(headers, dataSource);
   }
   layout.width = Math.max(headers.length, ...Object.values(layout.sourceIndexes).filter((index) => index !== null).map((index) => index + 1), ...Object.values(layout.metadataIndexes).filter((index) => index >= 0).map((index) => index + 1));
 
@@ -350,24 +460,25 @@ function canEditCase(record, user) {
   return user.role === "admin" || record.created_by_id === user.id;
 }
 
-export async function listSheetCases(user) {
-  const { rows } = await readSheet(user);
+export async function listSheetCases(dataSource, user, accessToken) {
+  const { rows } = await readSheet(dataSource, user, accessToken);
   return rows
     .filter((record) => record.id && !record.deleted_at && canViewCase(record, user))
-    .map(({ _rowNumber, _rawRow, deleted_at, ...record }) => record)
+    .map(({ _rowNumber, _rawRow, _rowFingerprint, deleted_at, ...record }) => record)
     .sort((left, right) => String(left.surgery_date).localeCompare(String(right.surgery_date)));
 }
 
-export async function getSheetCase(id, user) {
-  const { rows } = await readSheet(user);
+export async function getSheetCase(id, dataSource, user, accessToken) {
+  const { rows } = await readSheet(dataSource, user, accessToken);
   const record = rows.find((item) => item.id === id && !item.deleted_at);
   if (!record || !canViewCase(record, user)) throw new Error("Case not found.");
-  const { _rowNumber, _rawRow, deleted_at, ...result } = record;
+  const { _rowNumber, _rawRow, _rowFingerprint, deleted_at, ...result } = record;
   return result;
 }
 
-export async function createSheetCase(data, user) {
-  const { sheets, spreadsheetId, tab, layout } = await readSheet(user);
+export async function createSheetCase(data, dataSource, user, accessToken) {
+  const sheet = await readSheet(dataSource, user, accessToken);
+  const { sheets, spreadsheetId, tab, layout } = sheet;
   const now = new Date().toISOString();
   const record = {
     ...data,
@@ -376,46 +487,66 @@ export async function createSheetCase(data, user) {
     created_date: now,
     updated_date: now,
   };
-  await sheets.spreadsheets.values.append({
+  const appendResponse = await sheets.spreadsheets.values.append({
     spreadsheetId,
     range: getSheetRange(tab, `A:${columnName(layout.width)}`),
     valueInputOption: "RAW",
     insertDataOption: "INSERT_ROWS",
     requestBody: { values: [toRow(record, layout)] },
   });
+  if (sheet.dataSource === "akb") {
+    const rowNumber = appendedRowNumber(appendResponse);
+    const row = toRow(record, layout);
+    await saveAkbMetadata(record, rowNumber, fingerprintRow(row, layout), layout, accessToken);
+  }
   return record;
 }
 
-export async function updateSheetCase(id, data, user) {
-  const sheet = await readSheet(user);
+export async function updateSheetCase(id, data, dataSource, user, accessToken) {
+  const sheet = await readSheet(dataSource, user, accessToken);
   const record = sheet.rows.find((item) => item.id === id && !item.deleted_at);
   if (!record || !canViewCase(record, user)) throw new Error("Case not found.");
   if (!canEditCase(record, user)) throw new Error("You do not have permission to edit this case.");
 
   const updated = { ...record, ...data, id, updated_date: new Date().toISOString() };
+  const updatedRow = toRow(updated, sheet.layout, record._rawRow);
   await sheet.sheets.spreadsheets.values.update({
     spreadsheetId: sheet.spreadsheetId,
     range: getSheetRange(sheet.tab, `A${record._rowNumber}:${columnName(sheet.layout.width)}${record._rowNumber}`),
     valueInputOption: "RAW",
-    requestBody: { values: [toRow(updated, sheet.layout, record._rawRow)] },
+    requestBody: { values: [updatedRow] },
   });
+  if (sheet.dataSource === "akb") {
+    await saveAkbMetadata(updated, record._rowNumber, fingerprintRow(updatedRow, sheet.layout), sheet.layout, accessToken);
+  }
   const { _rowNumber, _rawRow, deleted_at, ...result } = updated;
   return result;
 }
 
-export async function deleteSheetCase(id, user) {
-  const sheet = await readSheet(user);
+export async function deleteSheetCase(id, dataSource, user, accessToken) {
+  const sheet = await readSheet(dataSource, user, accessToken);
   const record = sheet.rows.find((item) => item.id === id && !item.deleted_at);
   if (!record || !canViewCase(record, user)) throw new Error("Case not found.");
   if (!canEditCase(record, user)) throw new Error("You do not have permission to delete this case.");
 
-  await sheet.sheets.spreadsheets.values.update({
-    spreadsheetId: sheet.spreadsheetId,
-    range: getSheetRange(
-      sheet.tab,
-      `${columnName(sheet.layout.metadataIndexes.deleted_at + 1)}${record._rowNumber}:${columnName(sheet.layout.metadataIndexes.deleted_at + 1)}${record._rowNumber}`,
-    ),
-    valueInputOption: "RAW",
-    requestBody: { values: [[new Date().toISOString()]] },
-  });
+  const deletedAt = new Date().toISOString();
+  if (sheet.dataSource === "akb") {
+    await saveAkbMetadata(
+      { ...record, deleted_at: deletedAt, updated_date: deletedAt },
+      record._rowNumber,
+      record._rowFingerprint,
+      sheet.layout,
+      accessToken,
+    );
+  } else {
+    await sheet.sheets.spreadsheets.values.update({
+      spreadsheetId: sheet.spreadsheetId,
+      range: getSheetRange(
+        sheet.tab,
+        `${columnName(sheet.layout.metadataIndexes.deleted_at + 1)}${record._rowNumber}:${columnName(sheet.layout.metadataIndexes.deleted_at + 1)}${record._rowNumber}`,
+      ),
+      valueInputOption: "RAW",
+      requestBody: { values: [[deletedAt]] },
+    });
+  }
 }

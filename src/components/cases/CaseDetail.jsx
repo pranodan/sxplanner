@@ -1,6 +1,7 @@
 import { AlertTriangle, Pencil, Phone, Printer, Share2, Trash2 } from "lucide-react";
 import { chronicSummary, consultantMeta, fmtLong, graftSummary, missingFields } from "@/lib/clinical";
 import { useAppSettings } from "@/lib/appSettings";
+import { useAuth } from "@/lib/AuthContext";
 import { shareSummary } from "@/lib/export";
 import { toast } from "sonner";
 
@@ -24,12 +25,14 @@ function Section({ title, children }) {
 
 export default function CaseDetail({ caseItem, canEdit, canDelete, onEdit, onDelete, onPrint }) {
   const { settings } = useAppSettings();
+  const { activeDataSource } = useAuth();
+  const isAkb = activeDataSource === "akb";
   const meta = consultantMeta(caseItem.consultant, settings);
   const missing = missingFields(caseItem);
 
   const share = async () => {
     const text = [
-      `${settings.app_name} — ${caseItem.patient_name}`,
+      `${activeDataSource === "akb" ? "AKB Center" : settings.app_name} — ${caseItem.patient_name}`,
       `${caseItem.patient_age} yrs · ${caseItem.sex} · ${caseItem.side}`,
       `Consultant: ${meta.short}`,
       `Date: ${fmtLong(caseItem.surgery_date)}`,
@@ -106,7 +109,7 @@ export default function CaseDetail({ caseItem, canEdit, canDelete, onEdit, onDel
       <Section title="Clinical">
         <Row label="Diagnosis" value={caseItem.diagnosis} wide />
         <Row label="Chronic diseases" value={chronicSummary(caseItem)} />
-        <Row label="Implant" value={caseItem.implant} />
+        {!isAkb ? <Row label="Implant" value={caseItem.implant} /> : null}
       </Section>
 
       <Section title="Surgery">
@@ -114,15 +117,20 @@ export default function CaseDetail({ caseItem, canEdit, canDelete, onEdit, onDel
         <Row label="Date of surgery" value={fmtLong(caseItem.surgery_date)} />
         <Row label="Side to be operated" value={caseItem.side} />
         <Row label="Procedure" value={caseItem.procedure} wide />
-        <Row label="Graft harvest" value={graftSummary(caseItem)} />
+        <Row label="Graft harvest" value={isAkb ? caseItem.graft_harvest?.join(", ") : graftSummary(caseItem)} />
+        {isAkb ? <Row label="Any specific mention" value={caseItem.graft_other} wide /> : null}
       </Section>
 
       <Section title="Anaesthesia & logistics">
         <Row label="Type of anesthesia" value={caseItem.anesthesia} />
         <Row label="NPO status" value={caseItem.npo_status} />
-        <Row label="Financial coverage" value={caseItem.financial_coverage} />
-        <Row label="Package type" value={caseItem.package_type} />
-        <Row label="Referral application" value={caseItem.referral_application} wide />
+        {!isAkb ? (
+          <>
+            <Row label="Financial coverage" value={caseItem.financial_coverage} />
+            <Row label="Package type" value={caseItem.package_type} />
+            <Row label="Referral application" value={caseItem.referral_application} wide />
+          </>
+        ) : null}
         <Row label="Timestamp" value={caseItem.created_date ? new Date(caseItem.created_date).toLocaleString("en-GB") : "—"} wide />
       </Section>
     </div>

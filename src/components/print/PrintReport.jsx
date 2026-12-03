@@ -20,10 +20,10 @@ export default function PrintReport({ caseItem, template }) {
   const align = template?.sections?.[0]?.align;
   return (
     <div className="print-sheet mx-auto w-full max-w-[820px] bg-white px-6 py-7 text-[#0F172A] sm:px-10 sm:py-10">
-      <header className="border-b-2 border-[#0D9488] pb-4">
+      <header className="border-b-2 border-primary pb-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0D9488]">{settings.app_name}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">{settings.app_name}</p>
             <h1 className="mt-1 font-heading text-[22px] font-bold leading-tight sm:text-[26px]">{template?.title || "Surgical Case Report"}</h1>
             {template?.subtitle ? <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{template.subtitle}</p> : null}
           </div>
@@ -38,7 +38,7 @@ export default function PrintReport({ caseItem, template }) {
         {(template?.sections || []).map((section) => (
           <section key={section.id} className={cn("break-inside-avoid", alignClass[section.align || "left"])}>
             {section.title ? (
-              <h2 className="mb-2 border-b border-slate-200 pb-1 font-heading text-[13px] font-bold uppercase tracking-wide text-[#0D9488]">
+              <h2 className="mb-2 border-b border-slate-200 pb-1 font-heading text-[13px] font-bold uppercase tracking-wide text-primary">
                 {section.title}
               </h2>
             ) : null}

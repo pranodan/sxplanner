@@ -1,5 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
 
 export const authQuery = queryOptions({
@@ -15,7 +15,7 @@ export const authQuery = queryOptions({
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_source, calendar_click_behavior, background_image_url")
+      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_sources, calendar_click_behavior, background_image_url")
       .eq("id", session.user.id)
       .maybeSingle();
 
@@ -46,10 +46,19 @@ export const authQuery = queryOptions({
 });
 
 const AuthContext = createContext(null);
+const ACTIVE_SOURCE_KEY = "sxplanner.active-source";
+
+function allowedSources(user) {
+  const sources = Array.isArray(user?.data_sources)
+    ? user.data_sources.filter((source) => source === "kist" || source === "akb")
+    : [];
+  return sources.length ? sources : ["kist"];
+}
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const { data, error, isPending } = useQuery(authQuery);
+  const [sourceSelection, setSourceSelection] = useState(null);
 
   useEffect(() => {
     const { data: authListener } = getSupabaseClient().auth.onAuthStateChange(() => {
@@ -58,11 +67,38 @@ export function AuthProvider({ children }) {
     return () => authListener.subscription.unsubscribe();
   }, [queryClient]);
 
-  const value = useMemo(
-    () => ({
+  const value = useMemo(() => {
+    const user = data?.user ?? null;
+    const sources = allowedSources(user);
+    let savedSource = sourceSelection?.userId === user?.id ? sourceSelection.source : null;
+    if (!savedSource && user?.id && typeof window !== "undefined") {
+      try {
+        savedSource = window.localStorage.getItem(`${ACTIVE_SOURCE_KEY}:${user.id}`);
+      } catch {
+        savedSource = null;
+      }
+    }
+    const activeDataSource = sources.includes(savedSource)
+      ? savedSource
+      : sources.includes("kist") ? "kist" : sources[0];
+
+    return {
       user: data?.user ?? null,
       isAuthenticated: Boolean(data?.user),
       isLoadingAuth: isPending,
+      dataSources: sources,
+      activeDataSource,
+      setActiveDataSource: (source) => {
+        if (!sources.includes(source)) throw new Error("You do not have access to that data source.");
+        if (user?.id && typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem(`${ACTIVE_SOURCE_KEY}:${user.id}`, source);
+          } catch {
+            // The active source preference is best-effort; authorization is checked on the server.
+          }
+        }
+        setSourceSelection({ userId: user?.id, source });
+      },
       authError: data?.error ?? (error ? { type: "unknown", message: error.message || "Failed to load session" } : null),
       refresh: () => queryClient.fetchQuery({ ...authQuery, staleTime: 0 }),
       logout: async () => {
@@ -76,9 +112,8 @@ export function AuthProvider({ children }) {
         url.searchParams.set("returnTo", window.location.href);
         window.location.assign(url.href);
       },
-    }),
-    [data, error, isPending, queryClient],
-  );
+    };
+  }, [data, error, isPending, queryClient, sourceSelection]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

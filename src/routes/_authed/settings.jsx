@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed/settings")({
 });
 
 function SettingsPage() {
-  const { user, refresh, logout } = useAuth();
+  const { user, dataSources, activeDataSource, refresh, logout } = useAuth();
   const { settings } = useAppSettings();
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
@@ -95,8 +95,11 @@ function SettingsPage() {
             </p>
           </div>
           <div className="rounded-lg bg-[#F8FAFC] px-2.5 py-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Data source</p>
-            <p className="mt-0.5 font-semibold uppercase">{user?.data_source === "akb" ? "AKB Center" : "KIST"}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Active workspace</p>
+            <p className="mt-0.5 font-semibold uppercase">
+              {activeDataSource === "akb" ? "AKB Center" : "KIST"}
+              {dataSources.length > 1 ? " · Both enabled" : ""}
+            </p>
           </div>
         </div>
         {user?.mapped_consultant_name ? (

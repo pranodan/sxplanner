@@ -8,6 +8,7 @@ import { usePrintTemplate } from "@/lib/usePrintTemplate";
 import CaseDetail from "@/components/cases/CaseDetail";
 import CaseForm from "@/components/cases/CaseForm";
 import PrintPreview from "@/components/print/PrintPreview";
+import AKBPrintPreview from "@/components/print/AKBPrintPreview";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/_authed/cases/$caseId")({
 
 function CaseDetailPage() {
   const { caseId } = Route.useParams();
-  const { user } = useAuth();
+  const { user, activeDataSource } = useAuth();
   const navigate = useNavigate();
   const { template } = usePrintTemplate();
   const [caseItem, setCaseItem] = useState(null);
@@ -37,14 +38,18 @@ function CaseDetailPage() {
 
   useEffect(() => {
     let active = true;
-    getCase(caseId)
+    setLoading(true);
+    setCaseItem(null);
+    setEditing(false);
+    setPrinting(false);
+    getCase(caseId, activeDataSource)
       .then((record) => active && setCaseItem(record))
       .catch(() => active && setCaseItem(null))
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
-  }, [caseId]);
+  }, [caseId, activeDataSource]);
 
   const isOwner = caseItem && user && caseItem.created_by_id === user.id;
   const canEdit = user?.role === "admin" || isOwner;
@@ -53,7 +58,7 @@ function CaseDetailPage() {
   const save = async (payload) => {
     setSaving(true);
     try {
-      const updated = await updateCase(caseId, payload);
+      const updated = await updateCase(caseId, payload, activeDataSource);
       setCaseItem(updated);
       setEditing(false);
       toast.success("Case updated");
@@ -66,7 +71,7 @@ function CaseDetailPage() {
 
   const remove = async () => {
     try {
-      await deleteCase(caseId);
+      await deleteCase(caseId, activeDataSource);
       toast.success("Case deleted");
       navigate({ to: "/calendar" });
     } catch (err) {
@@ -101,7 +106,7 @@ function CaseDetailPage() {
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <h1 className="font-heading text-base font-bold">Case record</h1>
+        <h1 className="font-heading text-base font-bold">{activeDataSource === "akb" ? "AKB Center case" : "KIST case"}</h1>
       </div>
 
       {editing ? (
@@ -117,7 +122,11 @@ function CaseDetailPage() {
         />
       )}
 
-      {printing ? <PrintPreview caseItem={caseItem} template={template} onClose={() => setPrinting(false)} /> : null}
+      {printing ? (
+        activeDataSource === "akb"
+          ? <AKBPrintPreview caseItem={caseItem} onClose={() => setPrinting(false)} />
+          : <PrintPreview caseItem={caseItem} template={template} onClose={() => setPrinting(false)} />
+      ) : null}
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>

@@ -9,14 +9,17 @@ const TOOLTIP_STYLE = {
   boxShadow: "0 8px 24px rgba(15,23,42,0.08)",
 };
 
-export default function StatsPanel({ cases }) {
+export default function StatsPanel({ cases, dataSource }) {
   const { settings } = useAppSettings();
-  const perConsultant = CONSULTANTS.map((c) => {
-    const meta = consultantMeta(c.name, settings);
+  const consultantNames = dataSource === "akb"
+    ? [...new Set(cases.map((item) => item.consultant).filter(Boolean))]
+    : CONSULTANTS.map((consultant) => consultant.name);
+  const perConsultant = consultantNames.map((name) => {
+    const meta = consultantMeta(name, settings);
     return {
       name: meta.short,
       color: meta.color,
-      value: cases.filter((x) => x.consultant === c.name).length,
+      value: cases.filter((item) => item.consultant === name).length,
     };
   });
 
@@ -94,26 +97,28 @@ export default function StatsPanel({ cases }) {
         )}
       </div>
 
-      <div className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
-        <h3 className="font-heading text-[13px] font-bold">Financial coverage</h3>
-        <div className="mt-2 space-y-2">
-          {["Insurance", "Package"].map((label) => {
-            const count = cases.filter((c) => c.financial_coverage === label).length;
-            const pct = cases.length ? Math.round((count / cases.length) * 100) : 0;
-            return (
-              <div key={label}>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground uppercase">{label}</span>
-                  <span className="font-semibold">{count}</span>
+      {dataSource === "kist" ? (
+        <div className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
+          <h3 className="font-heading text-[13px] font-bold">Financial coverage</h3>
+          <div className="mt-2 space-y-2">
+            {["Insurance", "Package"].map((label) => {
+              const count = cases.filter((c) => c.financial_coverage === label).length;
+              const pct = cases.length ? Math.round((count / cases.length) * 100) : 0;
+              return (
+                <div key={label}>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-muted-foreground uppercase">{label}</span>
+                    <span className="font-semibold">{count}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                  </div>
                 </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

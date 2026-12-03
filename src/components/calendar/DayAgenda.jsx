@@ -28,21 +28,36 @@ export default function DayAgenda({ date, cases }) {
           No cases scheduled for this day.
         </p>
       ) : (
-        <div className="space-y-2">
-          {cases.map((c) => {
-            const missing = missingFields(c);
-            return (
-              <div key={c.id}>
-                <CaseCard caseItem={c} duplicate={duplicates.has(c.id)} />
-                {missing.length > 0 ? (
-                  <p className="mt-1 inline-flex items-center gap-1 pl-1 text-[10px] font-medium text-amber-700">
-                    <AlertTriangle className="h-3 w-3" /> Missing: {missing.join(", ")}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+        cases.length > 2 ? (
+          <div className="space-y-1">
+            {cases.map((caseItem) => (
+              <Link
+                key={caseItem.id}
+                to="/cases/$caseId"
+                params={{ caseId: caseItem.id }}
+                className="block truncate rounded-lg px-2.5 py-1.5 text-[12px] font-semibold uppercase text-foreground hover:bg-secondary"
+              >
+                {caseItem.patient_name || "Unnamed patient"}
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {cases.map((c) => {
+              const missing = missingFields(c);
+              return (
+                <div key={c.id}>
+                  <CaseCard caseItem={c} duplicate={duplicates.has(c.id)} />
+                  {missing.length > 0 ? (
+                    <p className="mt-1 inline-flex items-center gap-1 pl-1 text-[10px] font-medium text-amber-700">
+                      <AlertTriangle className="h-3 w-3" /> Missing: {missing.join(", ")}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )
       )}
     </div>
   );

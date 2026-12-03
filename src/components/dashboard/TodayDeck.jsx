@@ -6,7 +6,7 @@ import CaseCard from "@/components/cases/CaseCard";
 function StatCard({ label, value, tone = "default", hint }) {
   const tones = {
     default: "bg-card text-foreground",
-    teal: "bg-[#0D9488] text-white",
+    primary: "bg-primary text-primary-foreground",
     indigo: "bg-[#4F46E5] text-white",
     amber: "bg-[#F59E0B] text-white",
   };
@@ -33,7 +33,7 @@ export default function TodayDeck({ cases, stats, duplicateSet }) {
   return (
     <section>
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <StatCard label="Today's cases" value={todayCases.length} tone="teal" hint={fmtLong(today)} />
+        <StatCard label="Today's cases" value={todayCases.length} tone="primary" hint={fmtLong(today)} />
         <StatCard label="Tomorrow" value={tomorrowCases.length} tone="default" hint={fmtShort(tomorrow)} />
         <StatCard label="Upcoming 7 days" value={stats.upcoming} tone="default" hint="Planned procedures" />
         <StatCard label="Needs attention" value={stats.attention} tone={stats.attention ? "amber" : "default"} hint="Missing data or duplicates" />
