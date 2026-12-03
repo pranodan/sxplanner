@@ -16,7 +16,13 @@ Use Node.js 22.22 or newer within the 22.x series.
 
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from the Supabase project's API settings. Set `SUPABASE_SERVICE_ROLE_KEY` as a server-only secret; never prefix it with `VITE_`.
 
-The migration creates profiles, print templates, and row-level security policies. New sign-ups are held for admin approval. Create the first application admin by signing up, then changing that user's `profiles.role` to `admin` and `profiles.approved` to `true` in the Supabase SQL Editor.
+The migrations create profiles, print templates, and row-level security policies, and backfill profiles for existing Supabase Auth users. New sign-ups are held for admin approval; there are no default app credentials. To bootstrap the first application admin, sign up with the intended admin email, then run this once in the Supabase SQL Editor, replacing the example email:
+
+```sql
+update public.profiles
+set role = 'admin', approved = true
+where lower(email) = lower('admin@example.com');
+```
 
 Configure Supabase Auth's site URL and redirect URLs to include the local app origin and the deployed Vercel domain. Enable Google as an OAuth provider in Supabase if Google sign-in is needed.
 
