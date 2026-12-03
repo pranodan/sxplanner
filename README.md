@@ -24,13 +24,11 @@ Configure Supabase Auth's site URL and redirect URLs to include the local app or
 
 The service-account key file `kistsx-d7699be2011d.json` is intentionally ignored by Git. Locally, `GOOGLE_APPLICATION_CREDENTIALS` points to that file. In Vercel, set `GOOGLE_SERVICE_ACCOUNT_JSON` to the service-account JSON as an environment variable instead; do not upload the JSON key file.
 
-Share the spreadsheet with the service-account email as an editor. Set `GOOGLE_SHEETS_SPREADSHEET_ID` to the ID from the spreadsheet URL and `GOOGLE_SHEETS_TAB` to the worksheet tab name (defaults to `Cases`).
+Share the spreadsheet with the service-account email as an editor. Set `GOOGLE_SHEETS_SPREADSHEET_ID` to the ID from the spreadsheet URL and `GOOGLE_SHEETS_TAB` to the worksheet tab name.
 
-The worksheet's first row must use these exact headers:
+The app reads the first 18 columns of the `Form responses 1` tab by fixed position and validates their headers in order. Do not reorder or insert columns A:R. The current order is `Timestamp`, `Name of the patient`, `Age of the Patient`, `Sex`, `Consultant in charge`, `Any Chronic Diseases`, `Diagnosis`, `Date of Surgery`, `Side to be operated`, `Procedure`, `Type of Anesthesia`, `NPO status`, `Graft Harvest`, `Contact Number`, `Financial Coverage`, `Package Type`, `Referral application`, `Implant`.
 
-`id, patient_name, patient_age, sex, consultant, chronic_diseases, chronic_disease_other, diagnosis, surgery_date, side, procedure, anesthesia, npo_status, graft_harvest, graft_other, contact_number, financial_coverage, package_type, referral_application, implant, created_by_id, created_date, updated_date`
-
-Array-valued fields are stored as JSON strings in their cells. The app does not automatically copy Base44 records into the spreadsheet; migrate existing records deliberately before switching production traffic.
+The app reserves columns S:X for its metadata: `id`, `chronic_disease_other`, `graft_other`, `created_by_id`, `updated_date`, and `deleted_at`. It initializes IDs for existing and newly submitted form rows. Deleting a case sets `deleted_at` rather than removing the original form response. Existing form rows have no app owner, so only admins can edit or delete them. The app does not automatically copy Base44 records into the spreadsheet.
 
 ## Vercel
 
