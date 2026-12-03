@@ -468,6 +468,23 @@ export async function listSheetCases(dataSource, user, accessToken) {
     .sort((left, right) => String(left.surgery_date).localeCompare(String(right.surgery_date)));
 }
 
+export async function listSheetConsultants(dataSource, user) {
+  if (user.role !== "admin") throw new Error("Administrator access is required.");
+  if (dataSource !== "akb") throw new Error("Consultant options are only available for AKB Center.");
+  const sheets = await getSheetsClient();
+  const { spreadsheetId, tab } = getSpreadsheetConfig(dataSource);
+  const consultantColumn = columnName(SOURCE_FIELD_COLUMNS[dataSource].consultant + 1);
+  const response = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: getSheetRange(tab, `${consultantColumn}2:${consultantColumn}`),
+    valueRenderOption: "UNFORMATTED_VALUE",
+  });
+  return [...new Set((response.data.values || [])
+    .map(([value]) => String(value ?? "").trim())
+    .filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right));
+}
+
 export async function getSheetCase(id, dataSource, user, accessToken) {
   const { rows } = await readSheet(dataSource, user, accessToken);
   const record = rows.find((item) => item.id === id && !item.deleted_at);

@@ -7,6 +7,7 @@ import {
   deleteSheetCase,
   getSheetCase,
   listSheetCases,
+  listSheetConsultants,
   updateSheetCase,
 } from "@/lib/google-sheets.server";
 
@@ -79,6 +80,14 @@ export const listCases = createServerFn({ method: "GET" })
   .middleware([supabaseAuthMiddleware])
   .validator(sourceSchema)
   .handler(({ data, context }) => listSheetCases(data.dataSource, context.user, context.accessToken));
+
+export const listConsultantOptions = createServerFn({ method: "GET" })
+  .middleware([supabaseAuthMiddleware])
+  .validator(z.object({ dataSource: z.literal("akb") }).strict())
+  .handler(({ data, context }) => {
+    requireAdmin(context.user);
+    return listSheetConsultants(data.dataSource, context.user);
+  });
 
 export const getCase = createServerFn({ method: "GET" })
   .middleware([supabaseAuthMiddleware])

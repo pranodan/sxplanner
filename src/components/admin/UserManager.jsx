@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Loader2, MailPlus, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { CONSULTANT_NAMES, consultantMeta } from "@/lib/clinical";
 import { useAppSettings } from "@/lib/appSettings";
 import { useAuth } from "@/lib/AuthContext";
-import { inviteUser, listUsers, transferSuperadmin, updateUserProfile, verifySuperadminPassword } from "@/lib/server-fns";
+import { inviteUser, listConsultantOptions, listUsers, transferSuperadmin, updateUserProfile, verifySuperadminPassword } from "@/lib/server-fns";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
@@ -22,6 +23,18 @@ export default function UserManager() {
   const navigate = useNavigate();
   const { settings } = useAppSettings();
   const { user: currentUser, refresh } = useAuth();
+  const {
+    data: akbConsultants = [],
+    error: consultantOptionsError,
+    isPending: loadingAkbConsultants,
+    refetch: refetchAkbConsultants,
+  } = useQuery({
+    queryKey: ["admin", "consultant-options", "akb"],
+    queryFn: () => listConsultantOptions({ data: { dataSource: "akb" } }),
+    enabled: currentUser?.role === "admin",
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -34,7 +47,11 @@ export default function UserManager() {
   const [successorId, setSuccessorId] = useState("");
   const [successionBusy, setSuccessionBusy] = useState(false);
   const [successionError, setSuccessionError] = useState("");
-  const consultantNames = [...new Set([...CONSULTANT_NAMES, ...Object.keys(settings.consultants || {})])];
+  const consultantNames = [...new Set([
+    ...CONSULTANT_NAMES,
+    ...Object.keys(settings.consultants || {}),
+    ...akbConsultants,
+  ])].sort((left, right) => left.localeCompare(right));
 
   const load = useCallback(async () => {
     setLoadError("");
@@ -163,6 +180,16 @@ export default function UserManager() {
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             Assign KIST, AKB Center, or both. Users with both can switch their active workspace.
           </p>
+          {loadingAkbConsultants ? (
+            <p className="mt-1 text-[10px] text-muted-foreground">Loading AKB consultant names…</p>
+          ) : consultantOptionsError ? (
+            <p role="alert" className="mt-1 text-[10px] text-destructive">
+              Could not load AKB consultant names.{" "}
+              <button type="button" onClick={() => refetchAkbConsultants()} className="font-semibold underline">
+                Retry
+              </button>
+            </p>
+          ) : null}
         </div>
 
         {loading ? (
