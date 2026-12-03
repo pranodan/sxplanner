@@ -97,7 +97,11 @@ function AnalyticsPage() {
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
-                <Tooltip contentStyle={{ borderRadius: 10, border: "1px solid #E2E8F0", fontSize: 11 }} />
+                <Tooltip
+                  labelFormatter={(value) => String(value).toUpperCase()}
+                  formatter={(value, name) => [value, String(name).toUpperCase()]}
+                  contentStyle={{ borderRadius: 10, border: "1px solid #E2E8F0", fontSize: 11 }}
+                />
                 <Area type="monotone" dataKey="value" stroke="#0D9488" strokeWidth={2} fill="url(#caseload)" />
               </AreaChart>
             </ResponsiveContainer>
@@ -109,8 +113,13 @@ function AnalyticsPage() {
           <div className="mt-2 h-[170px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={perConsultant} margin={{ top: 6, right: 4, left: 4, bottom: 0 }}>
-                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
-                <Tooltip contentStyle={{ borderRadius: 10, border: "1px solid #E2E8F0", fontSize: 11 }} cursor={{ fill: "rgba(13,148,136,0.06)" }} />
+                <XAxis dataKey="name" tickFormatter={(value) => String(value).toUpperCase()} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
+                <Tooltip
+                  labelFormatter={(value) => String(value).toUpperCase()}
+                  formatter={(value, name) => [value, String(name).toUpperCase()]}
+                  contentStyle={{ borderRadius: 10, border: "1px solid #E2E8F0", fontSize: 11 }}
+                  cursor={{ fill: "rgba(13,148,136,0.06)" }}
+                />
                 <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={28}>
                   {perConsultant.map((entry) => (
                     <Cell key={entry.name} fill={entry.color} />
@@ -130,7 +139,7 @@ function AnalyticsPage() {
             return (
               <div key={a.label}>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">{a.label}</span>
+                  <span className="text-muted-foreground uppercase">{a.label}</span>
                   <span className="font-semibold">{a.value}</span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary">
@@ -163,7 +172,7 @@ function AnalyticsPage() {
               {Array.from(heavyDays.entries()).map(([key, count]) => {
                 const [date, consultantName] = key.split("|");
                 return (
-                <li key={key} className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-800">
+                <li key={key} className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-800 uppercase">
                   {date}: {consultantMeta(consultantName, settings).short} has {count} cases that day (warning threshold: {settings.daily_workload_limit}) —{" "}
                   <Link to="/calendar" search={{ date }} className="font-semibold underline">
                     open day
@@ -191,7 +200,7 @@ function AnalyticsPage() {
                     className="flex items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] px-2.5 py-1.5 text-[12px] hover:bg-secondary"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold">{c.patient_name || "Unnamed"}</span>
+                      <span className="block truncate font-semibold uppercase">{c.patient_name || "Unnamed"}</span>
                       <span className="block truncate text-[10px] text-muted-foreground">Missing: {missingFields(c).join(", ")}</span>
                     </span>
                     <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground" />

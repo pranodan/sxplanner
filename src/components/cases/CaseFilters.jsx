@@ -3,7 +3,7 @@ import { ANESTHESIA_OPTIONS, CONSULTANT_NAMES, consultantMeta, COVERAGE_OPTIONS,
 import { useAppSettings } from "@/lib/appSettings";
 
 const selectCls =
-  "h-10 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-2.5 text-[12px] text-foreground outline-none focus:border-primary";
+  "h-10 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-2.5 text-[12px] text-foreground uppercase outline-none focus:border-primary";
 
 export const EMPTY_FILTERS = { q: "", consultant: "", anesthesia: "", side: "", npo: "", coverage: "", from: "", to: "" };
 
@@ -20,7 +20,7 @@ export default function CaseFilters({ filters, onChange }) {
           value={filters.q}
           onChange={(e) => set("q", e.target.value)}
           placeholder="Search patient, diagnosis, procedure, implant, contact…"
-          className="h-10 min-w-0 flex-1 rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-[13px] outline-none focus:border-primary"
+          className="h-10 min-w-0 flex-1 rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-[13px] uppercase outline-none focus:border-primary"
         />
         {active ? (
           <button

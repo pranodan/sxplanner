@@ -86,13 +86,17 @@ function SettingsPage() {
         <div className="mt-3 grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
           <div className="rounded-lg bg-[#F8FAFC] px-2.5 py-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Mapped consultant</p>
-            <p className="mt-0.5 font-semibold">{user?.mapped_consultant_name || "Not mapped"}</p>
+            <p className="mt-0.5 font-semibold uppercase">{user?.mapped_consultant_name || "Not mapped"}</p>
           </div>
           <div className="rounded-lg bg-[#F8FAFC] px-2.5 py-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Case visibility</p>
             <p className="mt-0.5 font-semibold">
               {user?.role === "admin" || user?.can_view_all_cases ? "All cases" : "My consultant only"}
             </p>
+          </div>
+          <div className="rounded-lg bg-[#F8FAFC] px-2.5 py-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Data source</p>
+            <p className="mt-0.5 font-semibold uppercase">{user?.data_source === "akb" ? "AKB Center" : "KIST"}</p>
           </div>
         </div>
         {user?.mapped_consultant_name ? (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createCase as createCaseFn,
   deleteCase as deleteCaseFn,
@@ -23,14 +23,19 @@ function readCache(key) {
 
 export function useClinical() {
   const { user } = useAuth();
-  const cacheKey = user?.id ? `${CACHE_KEY}:${user.id}` : null;
+  const dataSource = user?.data_source || "kist";
+  const cacheKey = user?.id ? `${CACHE_KEY}:${user.id}:${dataSource}` : null;
   const [cases, setCases] = useState([]);
+  const [casesSource, setCasesSource] = useState(null);
   const [loading, setLoading] = useState(true);
   const [cachedAt, setCachedAt] = useState(null);
+  const requestId = useRef(0);
 
   const refresh = useCallback(async () => {
+    const currentRequestId = ++requestId.current;
     if (!user) {
       setCases([]);
+      setCasesSource(dataSource);
       setLoading(false);
       setSyncState({ syncing: false, error: null, offline: false });
       return;
@@ -38,8 +43,10 @@ export function useClinical() {
     setSyncState({ syncing: true, error: null });
     try {
       const items = await listCases();
+      if (currentRequestId !== requestId.current) return;
       if (!Array.isArray(items)) throw new Error("The case service returned an invalid response.");
       setCases(items);
+      setCasesSource(dataSource);
       const at = new Date().toISOString();
       setCachedAt(at);
       try {
@@ -49,28 +56,36 @@ export function useClinical() {
       }
       setSyncState({ syncing: false, syncedAt: at, error: null, offline: false });
     } catch (err) {
+      if (currentRequestId !== requestId.current) return;
       const cache = readCache(cacheKey);
       if (cache) {
         setCases(cache.cases || []);
         setCachedAt(cache.at || null);
+        setCasesSource(dataSource);
       } else {
         setCases([]);
         setCachedAt(null);
+        setCasesSource(dataSource);
       }
       setSyncState({ syncing: false, error: err?.message || "Sync failed", offline: true });
     } finally {
-      setLoading(false);
+      if (currentRequestId === requestId.current) setLoading(false);
     }
-  }, [cacheKey, user]);
+  }, [cacheKey, dataSource, user]);
 
   useEffect(() => {
     const cache = readCache(cacheKey);
     if (cache) {
       setCases(cache.cases || []);
       setCachedAt(cache.at || null);
+      setCasesSource(dataSource);
+    } else {
+      setCases([]);
+      setCachedAt(null);
+      setCasesSource(dataSource);
     }
     refresh();
-  }, [cacheKey, refresh]);
+  }, [cacheKey, dataSource, refresh]);
 
   useEffect(() => {
     const refreshOnFocus = () => refresh();
@@ -82,7 +97,13 @@ export function useClinical() {
     };
   }, [refresh]);
 
-  return { cases, loading, refresh, cachedAt };
+  const sourceLoaded = casesSource === dataSource;
+  return {
+    cases: sourceLoaded ? cases : [],
+    loading: loading || !sourceLoaded,
+    refresh,
+    cachedAt: sourceLoaded ? cachedAt : null,
+  };
 }
 
 export function createCase(data) {

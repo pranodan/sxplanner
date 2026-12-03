@@ -94,7 +94,7 @@ export default function MonthMatrix({ year, month, onNavigate, casesByDate, sele
                       style={{ backgroundColor: `${meta.color}14`, color: meta.color }}
                     >
                       <span className="h-1 w-1 shrink-0 rounded-full" style={{ backgroundColor: meta.color }} />
-                      <span className="truncate">{c.patient_name || meta.short}</span>
+                      <span className="truncate uppercase">{c.patient_name || meta.short}</span>
                     </span>
                   );
                 })}
@@ -111,7 +111,7 @@ export default function MonthMatrix({ year, month, onNavigate, casesByDate, sele
         {CONSULTANTS.map((c) => {
           const meta = consultantMeta(c.name, settings);
           return (
-            <span key={c.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+            <span key={c.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground uppercase">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} />
               {meta.short}
             </span>

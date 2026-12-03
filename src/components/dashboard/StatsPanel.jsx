@@ -40,8 +40,13 @@ export default function StatsPanel({ cases }) {
         <div className="mt-2 h-[132px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={perConsultant} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-              <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
-              <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(13,148,136,0.06)" }} />
+              <XAxis dataKey="name" tickFormatter={(value) => String(value).toUpperCase()} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
+              <Tooltip
+                labelFormatter={(value) => String(value).toUpperCase()}
+                formatter={(value, name) => [value, String(name).toUpperCase()]}
+                contentStyle={TOOLTIP_STYLE}
+                cursor={{ fill: "rgba(13,148,136,0.06)" }}
+              />
               <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={26}>
                 {perConsultant.map((entry) => (
                   <Cell key={entry.name} fill={entry.color} />
@@ -66,7 +71,11 @@ export default function StatsPanel({ cases }) {
                       <Cell key={entry.name} fill={["#0D9488", "#4F46E5", "#2563EB", "#7C3AED"][i % 4]} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Tooltip
+                    labelFormatter={(value) => String(value).toUpperCase()}
+                    formatter={(value, name) => [value, String(name).toUpperCase()]}
+                    contentStyle={TOOLTIP_STYLE}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -75,7 +84,7 @@ export default function StatsPanel({ cases }) {
                 <li key={g.name} className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: ["#0D9488", "#4F46E5", "#2563EB", "#7C3AED"][i % 4] }} />
-                    <span className="truncate text-muted-foreground">{g.name}</span>
+                    <span className="truncate text-muted-foreground uppercase">{g.name}</span>
                   </span>
                   <span className="font-semibold">{g.value}</span>
                 </li>
@@ -94,7 +103,7 @@ export default function StatsPanel({ cases }) {
             return (
               <div key={label}>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">{label}</span>
+                  <span className="text-muted-foreground uppercase">{label}</span>
                   <span className="font-semibold">{count}</span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary">
@@ -116,7 +125,7 @@ export function ConsultantLegend() {
       {CONSULTANTS.map((c) => {
         const meta = consultantMeta(c.name, settings);
         return (
-          <span key={c.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+          <span key={c.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground uppercase">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} />
             {meta.short}
           </span>

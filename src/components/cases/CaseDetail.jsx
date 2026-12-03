@@ -8,7 +8,7 @@ function Row({ label, value, wide }) {
   return (
     <div className={wide ? "col-span-2" : ""}>
       <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-[13.5px] font-medium leading-snug text-foreground">{value || "—"}</p>
+      <p className="mt-0.5 text-[13.5px] font-medium leading-snug text-foreground uppercase">{value || "—"}</p>
     </div>
   );
 }
@@ -38,7 +38,7 @@ export default function CaseDetail({ caseItem, canEdit, canDelete, onEdit, onDel
       `Anaesthesia: ${caseItem.anesthesia} · NPO ${caseItem.npo_status}`,
       `Contact: ${caseItem.contact_number}`,
     ].join("\n");
-    const result = await shareSummary(`Case — ${caseItem.patient_name}`, text);
+    const result = await shareSummary(`Case — ${caseItem.patient_name}`.toUpperCase(), text.toUpperCase());
     if (result === "copied") toast.success("Case summary copied");
     if (result === "unsupported") toast.error("Sharing is not available on this device");
   };
@@ -52,11 +52,11 @@ export default function CaseDetail({ caseItem, canEdit, canDelete, onEdit, onDel
               <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
               {meta.short}
             </span>
-            <h1 className="mt-2 font-heading text-[22px] font-bold leading-tight">{caseItem.patient_name}</h1>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <h1 className="mt-2 font-heading text-[22px] font-bold leading-tight uppercase">{caseItem.patient_name}</h1>
+            <p className="mt-1 text-xs text-muted-foreground uppercase">
               {[caseItem.patient_age && `${caseItem.patient_age} yrs`, caseItem.sex, caseItem.side && `${caseItem.side} side`].filter(Boolean).join(" · ")}
             </p>
-            <p className="mt-1 text-[13px] font-semibold text-foreground">{fmtLong(caseItem.surgery_date)}</p>
+            <p className="mt-1 text-[13px] font-semibold text-foreground uppercase">{fmtLong(caseItem.surgery_date)}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             {caseItem.contact_number ? (

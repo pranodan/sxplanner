@@ -57,7 +57,7 @@ function Field({ label, required, error, children, hint }) {
 }
 
 const inputCls =
-  "h-11 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/15";
+  "h-11 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-sm text-foreground uppercase outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 function Pills({ options, value, onChange }) {
   return (
@@ -70,7 +70,7 @@ function Pills({ options, value, onChange }) {
             type="button"
             onClick={() => onChange(option)}
             className={cn(
-              "min-h-[40px] rounded-full border px-3.5 text-[13px] font-medium transition-colors",
+              "min-h-[40px] rounded-full border px-3.5 text-[13px] font-medium uppercase transition-colors",
               active ? "border-primary bg-primary text-white" : "border-[#E2E8F0] bg-white text-foreground hover:border-primary/40"
             )}
           >
@@ -100,7 +100,7 @@ function Checks({ options, value, onChange }) {
             type="button"
             onClick={() => toggle(option)}
             className={cn(
-              "min-h-[40px] rounded-full border px-3.5 text-[13px] font-medium transition-colors",
+              "min-h-[40px] rounded-full border px-3.5 text-[13px] font-medium uppercase transition-colors",
               active ? "border-primary bg-accent text-accent-foreground" : "border-[#E2E8F0] bg-white text-foreground hover:border-primary/40"
             )}
           >

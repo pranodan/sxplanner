@@ -63,6 +63,7 @@ const userPatchSchema = z.object({
   role: z.enum(["user", "admin"]).optional(),
   mapped_consultant_name: z.string().max(200).nullable().optional(),
   can_view_all_cases: z.boolean().optional(),
+  data_source: z.enum(["kist", "akb"]).optional(),
 }).strict();
 
 function requireAdmin(user) {
@@ -137,7 +138,7 @@ export const listUsers = createServerFn({ method: "GET" })
     requireAdmin(context.user);
     const { data, error } = await getSupabaseAdminClient()
       .from("profiles")
-      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases")
+      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_source")
       .order("email");
     if (error) throw new Error("Could not load team members.");
     return data;
@@ -153,7 +154,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       .from("profiles")
       .update({ ...patch, updated_at: new Date().toISOString() })
       .eq("id", id)
-      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases")
+      .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_source")
       .single();
     if (error) throw new Error("Could not update team access.");
     return profile;

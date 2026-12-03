@@ -65,7 +65,7 @@ export default function PrintReport({ caseItem, template }) {
                     <span className="w-full text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:w-44 sm:shrink-0">
                       {block.label || block.key}
                     </span>
-                    <span className="flex-1 text-[13px] font-medium text-slate-900">{valueOf(caseItem, block.key, settings)}</span>
+                    <span className="flex-1 text-[13px] font-medium text-slate-900 uppercase">{valueOf(caseItem, block.key, settings)}</span>
                   </div>
                 );
               })}

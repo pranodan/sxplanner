@@ -124,7 +124,7 @@ function CaseDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this case?</AlertDialogTitle>
             <AlertDialogDescription>
-              {caseItem.patient_name}'s record on {caseItem.surgery_date} will be removed from the schedule. This cannot be undone.
+              {caseItem.patient_name?.toUpperCase()}'s record on {caseItem.surgery_date} will be removed from the schedule. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

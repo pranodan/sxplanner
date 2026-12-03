@@ -30,61 +30,58 @@ export const CASE_COLUMNS = [
 ];
 
 const ARRAY_COLUMNS = new Set(["chronic_diseases", "graft_harvest"]);
-const SOURCE_HEADERS = [
-  "Timestamp",
-  "Name of the patient",
-  "Age of the Patient",
-  "Sex",
-  "Consultant in charge",
-  "Any Chronic Diseases",
-  "Diagnosis",
-  "Date of Surgery",
-  "Side to be operated",
-  "Procedure",
-  "Type of Anesthesia",
-  "NPO status",
-  "Graft Harvest",
-  "Contact Number",
-  "Financial Coverage",
-  "Package Type",
-  "Referral application",
-  "Implant",
-];
-const SOURCE_COLUMN_INDEX = {
-  created_date: 0,
-  patient_name: 1,
-  patient_age: 2,
-  sex: 3,
-  consultant: 4,
-  chronic_diseases: 5,
-  diagnosis: 6,
-  surgery_date: 7,
-  side: 8,
-  procedure: 9,
-  anesthesia: 10,
-  npo_status: 11,
-  graft_harvest: 12,
-  contact_number: 13,
-  financial_coverage: 14,
-  package_type: 15,
-  referral_application: 16,
-  implant: 17,
+const SOURCE_FIELD_HEADERS = {
+  created_date: ["Timestamp"],
+  patient_name: ["Name of the patient", "Name of patient"],
+  patient_age: ["Age of the Patient"],
+  sex: ["Sex"],
+  consultant: ["Consultant in charge"],
+  chronic_diseases: ["Any Chronic Diseases"],
+  chronic_disease_other: [],
+  diagnosis: ["Diagnosis"],
+  surgery_date: ["Date of Surgery"],
+  side: ["Side to be operated"],
+  procedure: ["Procedure"],
+  anesthesia: ["Type of Anesthesia"],
+  npo_status: ["NPO status"],
+  graft_harvest: ["Graft Harvest"],
+  graft_other: ["Any specific Mention"],
+  contact_number: ["Contact Number"],
+  financial_coverage: ["Financial Coverage"],
+  package_type: ["Package Type"],
+  referral_application: ["Referral application"],
+  implant: ["Implant"],
 };
+const REQUIRED_SOURCE_FIELDS = ["created_date", "patient_name", "consultant", "surgery_date", "procedure"];
 const METADATA_HEADERS = ["id", "chronic_disease_other", "graft_other", "created_by_id", "updated_date", "deleted_at"];
-const METADATA_COLUMN_INDEX = Object.fromEntries(
-  METADATA_HEADERS.map((header, index) => [header, SOURCE_HEADERS.length + index]),
-);
-const LAST_COLUMN_INDEX = SOURCE_HEADERS.length + METADATA_HEADERS.length;
+const AKB_DEFAULT_SPREADSHEET_ID = "1nNcbIf7X9FjWCFY7c9y28ano47DPqm7bM51JZRZ-0lY";
+const APP_DATA_HEADER = "app_data";
+const READ_RANGE = "A1:AZ";
 let sheetsClientPromise;
 
-function getSpreadsheetId() {
-  const id = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-  if (!id) throw new Error("GOOGLE_SHEETS_SPREADSHEET_ID is not configured.");
-  return id;
+function getSpreadsheetConfig(user) {
+  if (user.data_source === "akb") {
+    return {
+      dataSource: "akb",
+      spreadsheetId: process.env.AKB_GOOGLE_SHEETS_SPREADSHEET_ID || AKB_DEFAULT_SPREADSHEET_ID,
+      tab: process.env.AKB_GOOGLE_SHEETS_TAB || "Form Responses 1",
+    };
+  }
+  if (user.data_source && user.data_source !== "kist") {
+    throw new Error("The assigned Google Sheets data source is invalid.");
+  }
+
+  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+  if (!spreadsheetId) throw new Error("GOOGLE_SHEETS_SPREADSHEET_ID is not configured.");
+  return {
+    dataSource: "kist",
+    spreadsheetId,
+    tab: process.env.GOOGLE_SHEETS_TAB || "Form responses 1",
+  };
 }
 
-function getSheetRange(suffix) {
-  const tab = (process.env.GOOGLE_SHEETS_TAB || "Form responses 1").replace(/'/g, "''");
+function getSheetRange(tabName, suffix) {
+  const tab = tabName.replace(/'/g, "''");
   return `'${tab}'!${suffix}`;
 }
 
@@ -169,18 +166,8 @@ function normalizeDate(value, dateOnly = false) {
   return text;
 }
 
-function fromRow(row, rowNumber) {
-  const record = { _rowNumber: rowNumber };
-  for (const [field, index] of Object.entries(SOURCE_COLUMN_INDEX)) {
-    const value = row[index] ?? "";
-    if (field === "created_date") record[field] = normalizeDate(value);
-    else if (field === "surgery_date") record[field] = normalizeDate(value, true);
-    else record[field] = ARRAY_COLUMNS.has(field) ? parseArray(value) : value;
-  }
-  for (const [field, index] of Object.entries(METADATA_COLUMN_INDEX)) {
-    record[field] = row[index] ?? "";
-  }
-  return record;
+function normalizeHeader(value) {
+  return String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 function serializeCell(value) {
@@ -189,80 +176,151 @@ function serializeCell(value) {
   return String(value);
 }
 
-function toRow(record) {
-  const row = Array(LAST_COLUMN_INDEX).fill("");
-  for (const [field, index] of Object.entries(SOURCE_COLUMN_INDEX)) {
-    row[index] = serializeCell(record[field]);
+function parseAppData(value, rowNumber) {
+  if (!value) return {};
+  let parsed;
+  try {
+    parsed = JSON.parse(String(value));
+  } catch {
+    throw new Error(`Google Sheets app data is invalid on row ${rowNumber}.`);
   }
-  for (const [field, index] of Object.entries(METADATA_COLUMN_INDEX)) {
-    row[index] = serializeCell(record[field]);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Google Sheets app data is invalid on row ${rowNumber}.`);
+  }
+  return parsed;
+}
+
+function createSheetLayout(headers) {
+  const normalizedHeaders = headers.map(normalizeHeader);
+  const sourceIndexes = Object.fromEntries(
+    Object.entries(SOURCE_FIELD_HEADERS).map(([field, aliases]) => {
+      const index = aliases.length
+        ? normalizedHeaders.findIndex((header) => aliases.some((alias) => header === normalizeHeader(alias)))
+        : -1;
+      return [field, index === -1 ? null : index];
+    }),
+  );
+  const missingRequired = REQUIRED_SOURCE_FIELDS.filter((field) => sourceIndexes[field] === null);
+  if (missingRequired.length) {
+    throw new Error(`Google Sheets is missing required columns: ${missingRequired.join(", ")}.`);
+  }
+
+  const metadataIndexes = Object.fromEntries(
+    METADATA_HEADERS.map((header) => [header, normalizedHeaders.indexOf(normalizeHeader(header))]),
+  );
+  const needsAppData = Object.keys(SOURCE_FIELD_HEADERS).some(
+    (field) => sourceIndexes[field] === null && metadataIndexes[field] === -1,
+  );
+  if (needsAppData) metadataIndexes[APP_DATA_HEADER] = normalizedHeaders.indexOf(normalizeHeader(APP_DATA_HEADER));
+
+  const appDataFields = Object.keys(SOURCE_FIELD_HEADERS).filter(
+    (field) => sourceIndexes[field] === null && metadataIndexes[field] === -1,
+  );
+  return { sourceIndexes, metadataIndexes, appDataFields, width: headers.length };
+}
+
+function fromRow(row, rowNumber, layout) {
+  const record = { _rowNumber: rowNumber, _rawRow: row };
+  const appDataIndex = layout.metadataIndexes[APP_DATA_HEADER];
+  const appData = appDataIndex === undefined || appDataIndex < 0
+    ? {}
+    : parseAppData(row[appDataIndex], rowNumber);
+
+  for (const field of Object.keys(SOURCE_FIELD_HEADERS)) {
+    const sourceIndex = layout.sourceIndexes[field];
+    const metadataIndex = layout.metadataIndexes[field];
+    const value = sourceIndex !== null
+      ? row[sourceIndex] ?? ""
+      : metadataIndex !== undefined && metadataIndex >= 0
+        ? row[metadataIndex] ?? ""
+        : appData[field] ?? "";
+    if (field === "created_date") record[field] = normalizeDate(value);
+    else if (field === "surgery_date") record[field] = normalizeDate(value, true);
+    else record[field] = ARRAY_COLUMNS.has(field) ? parseArray(value) : value;
+  }
+  for (const header of METADATA_HEADERS) {
+    const index = layout.metadataIndexes[header];
+    if (SOURCE_FIELD_HEADERS[header] && layout.sourceIndexes[header] !== null) continue;
+    record[header] = index !== undefined && index >= 0 ? row[index] ?? "" : "";
+  }
+  layout.appDataFields.forEach((field) => {
+    if (appData[field] !== undefined) record[field] = appData[field];
+  });
+  return record;
+}
+
+function toRow(record, layout, originalRow = []) {
+  const row = Array.from({ length: layout.width }, (_, index) => originalRow[index] ?? "");
+  for (const [field, index] of Object.entries(layout.sourceIndexes)) {
+    if (index !== null) row[index] = serializeCell(record[field]);
+  }
+  for (const header of METADATA_HEADERS) {
+    const index = layout.metadataIndexes[header];
+    if (index === undefined || index < 0) continue;
+    if (SOURCE_FIELD_HEADERS[header] && layout.sourceIndexes[header] !== null) continue;
+    row[index] = serializeCell(record[header]);
+  }
+  const appDataIndex = layout.metadataIndexes[APP_DATA_HEADER];
+  if (appDataIndex !== undefined && appDataIndex >= 0) {
+    const appData = Object.fromEntries(layout.appDataFields.map((field) => [field, record[field] ?? ""]));
+    row[appDataIndex] = JSON.stringify(appData);
   }
   return row;
 }
 
-function hasSourceData(row) {
-  return row.slice(0, SOURCE_HEADERS.length).some((value) => String(value ?? "").trim() !== "");
+function hasSourceData(row, layout) {
+  return Object.values(layout.sourceIndexes).some(
+    (index) => index !== null && String(row[index] ?? "").trim() !== "",
+  );
 }
 
-async function readSheet() {
+async function readSheet(user) {
   const sheets = await getSheetsClient();
-  const spreadsheetId = getSpreadsheetId();
+  const { spreadsheetId, tab, dataSource } = getSpreadsheetConfig(user);
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: getSheetRange(`A1:${columnName(LAST_COLUMN_INDEX)}`),
+    range: getSheetRange(tab, READ_RANGE),
     valueRenderOption: "UNFORMATTED_VALUE",
     dateTimeRenderOption: "SERIAL_NUMBER",
   });
   const values = response.data.values || [];
 
   if (values.length === 0 || !values[0].some((value) => String(value ?? "").trim())) {
-    throw new Error(`Google Sheets tab "${process.env.GOOGLE_SHEETS_TAB || "Form responses 1"}" has no header row.`);
+    throw new Error(`Google Sheets tab "${tab}" has no header row.`);
   }
 
-  const headers = values[0].map((value) => String(value).trim());
-  const headerMismatch = SOURCE_HEADERS.findIndex((header, index) => headers[index] !== header);
-  if (headerMismatch !== -1) {
-    const expected = SOURCE_HEADERS[headerMismatch];
-    const actual = headers[headerMismatch] || "(blank)";
-    throw new Error(`Google Sheets column ${columnName(headerMismatch + 1)} must be "${expected}", but is "${actual}".`);
+  const headers = values[0].map((value) => String(value ?? "").trim());
+  let layout = createSheetLayout(headers);
+  const missingMetadata = METADATA_HEADERS.filter((header) => layout.metadataIndexes[header] < 0);
+  if (layout.appDataFields.length && layout.metadataIndexes[APP_DATA_HEADER] < 0) {
+    missingMetadata.push(APP_DATA_HEADER);
   }
-
-  const metadataHeaders = Array.from(
-    { length: METADATA_HEADERS.length },
-    (_, index) => headers[SOURCE_HEADERS.length + index] || "",
-  );
-  if (metadataHeaders.every((header) => !header)) {
+  if (missingMetadata.length) {
+    const firstNewColumn = headers.length;
+    const finalColumn = firstNewColumn + missingMetadata.length;
     await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range: getSheetRange(`${columnName(SOURCE_HEADERS.length + 1)}1:${columnName(LAST_COLUMN_INDEX)}1`),
+      range: getSheetRange(tab, `${columnName(firstNewColumn + 1)}1:${columnName(finalColumn)}1`),
       valueInputOption: "RAW",
-      requestBody: { values: [METADATA_HEADERS] },
+      requestBody: { values: [missingMetadata] },
     });
-  } else if (metadataHeaders.some((header, index) => header !== METADATA_HEADERS[index])) {
-    throw new Error(
-      `Google Sheets app metadata columns ${columnName(SOURCE_HEADERS.length + 1)}:${columnName(LAST_COLUMN_INDEX)} must be ${METADATA_HEADERS.join(", ")}.`,
-    );
+    headers.push(...missingMetadata);
+    layout = createSheetLayout(headers);
   }
+  layout.width = Math.max(headers.length, ...Object.values(layout.sourceIndexes).filter((index) => index !== null).map((index) => index + 1), ...Object.values(layout.metadataIndexes).filter((index) => index >= 0).map((index) => index + 1));
 
   const rows = values
     .slice(1)
-    .map((row, index) => ({ row, record: fromRow(row, index + 2) }))
-    .filter(({ row }) => hasSourceData(row));
+    .map((row, index) => ({ row, record: fromRow(row, index + 2, layout) }))
+    .filter(({ row }) => hasSourceData(row, layout));
   const rowsNeedingId = rows.filter(({ record }) => !record.id);
   if (rowsNeedingId.length) {
     const updates = rowsNeedingId.map(({ record }) => {
       record.id = randomUUID();
       record.updated_date = record.created_date || new Date().toISOString();
       return {
-        range: getSheetRange(`S${record._rowNumber}:X${record._rowNumber}`),
-        values: [[
-          record.id,
-          record.chronic_disease_other,
-          record.graft_other,
-          record.created_by_id,
-          record.updated_date,
-          record.deleted_at,
-        ]],
+        range: getSheetRange(tab, `A${record._rowNumber}:${columnName(layout.width)}${record._rowNumber}`),
+        values: [toRow(record, layout, record._rawRow)],
       };
     });
     await sheets.spreadsheets.values.batchUpdate({
@@ -272,14 +330,18 @@ async function readSheet() {
     });
   }
 
-  return { sheets, spreadsheetId, rows: rows.map(({ record }) => record) };
+  return { sheets, spreadsheetId, tab, dataSource, layout, rows: rows.map(({ record }) => record) };
+}
+
+function normalizeText(value) {
+  return String(value ?? "").trim().toLocaleUpperCase();
 }
 
 function canViewCase(record, user) {
   return (
     user.role === "admin" ||
     user.can_view_all_cases === true ||
-    (user.mapped_consultant_name && record.consultant === user.mapped_consultant_name) ||
+    (user.mapped_consultant_name && normalizeText(record.consultant) === normalizeText(user.mapped_consultant_name)) ||
     record.created_by_id === user.id
   );
 }
@@ -289,23 +351,23 @@ function canEditCase(record, user) {
 }
 
 export async function listSheetCases(user) {
-  const { rows } = await readSheet();
+  const { rows } = await readSheet(user);
   return rows
     .filter((record) => record.id && !record.deleted_at && canViewCase(record, user))
-    .map(({ _rowNumber, deleted_at, ...record }) => record)
+    .map(({ _rowNumber, _rawRow, deleted_at, ...record }) => record)
     .sort((left, right) => String(left.surgery_date).localeCompare(String(right.surgery_date)));
 }
 
 export async function getSheetCase(id, user) {
-  const { rows } = await readSheet();
+  const { rows } = await readSheet(user);
   const record = rows.find((item) => item.id === id && !item.deleted_at);
   if (!record || !canViewCase(record, user)) throw new Error("Case not found.");
-  const { _rowNumber, deleted_at, ...result } = record;
+  const { _rowNumber, _rawRow, deleted_at, ...result } = record;
   return result;
 }
 
 export async function createSheetCase(data, user) {
-  const { sheets, spreadsheetId } = await readSheet();
+  const { sheets, spreadsheetId, tab, layout } = await readSheet(user);
   const now = new Date().toISOString();
   const record = {
     ...data,
@@ -316,16 +378,16 @@ export async function createSheetCase(data, user) {
   };
   await sheets.spreadsheets.values.append({
     spreadsheetId,
-    range: getSheetRange(`A:${columnName(LAST_COLUMN_INDEX)}`),
+    range: getSheetRange(tab, `A:${columnName(layout.width)}`),
     valueInputOption: "RAW",
     insertDataOption: "INSERT_ROWS",
-    requestBody: { values: [toRow(record)] },
+    requestBody: { values: [toRow(record, layout)] },
   });
   return record;
 }
 
 export async function updateSheetCase(id, data, user) {
-  const sheet = await readSheet();
+  const sheet = await readSheet(user);
   const record = sheet.rows.find((item) => item.id === id && !item.deleted_at);
   if (!record || !canViewCase(record, user)) throw new Error("Case not found.");
   if (!canEditCase(record, user)) throw new Error("You do not have permission to edit this case.");
@@ -333,23 +395,26 @@ export async function updateSheetCase(id, data, user) {
   const updated = { ...record, ...data, id, updated_date: new Date().toISOString() };
   await sheet.sheets.spreadsheets.values.update({
     spreadsheetId: sheet.spreadsheetId,
-    range: getSheetRange(`A${record._rowNumber}:${columnName(LAST_COLUMN_INDEX)}${record._rowNumber}`),
+    range: getSheetRange(sheet.tab, `A${record._rowNumber}:${columnName(sheet.layout.width)}${record._rowNumber}`),
     valueInputOption: "RAW",
-    requestBody: { values: [toRow(updated)] },
+    requestBody: { values: [toRow(updated, sheet.layout, record._rawRow)] },
   });
-  const { _rowNumber, deleted_at, ...result } = updated;
+  const { _rowNumber, _rawRow, deleted_at, ...result } = updated;
   return result;
 }
 
 export async function deleteSheetCase(id, user) {
-  const sheet = await readSheet();
+  const sheet = await readSheet(user);
   const record = sheet.rows.find((item) => item.id === id && !item.deleted_at);
   if (!record || !canViewCase(record, user)) throw new Error("Case not found.");
   if (!canEditCase(record, user)) throw new Error("You do not have permission to delete this case.");
 
   await sheet.sheets.spreadsheets.values.update({
     spreadsheetId: sheet.spreadsheetId,
-    range: getSheetRange(`X${record._rowNumber}:X${record._rowNumber}`),
+    range: getSheetRange(
+      sheet.tab,
+      `${columnName(sheet.layout.metadataIndexes.deleted_at + 1)}${record._rowNumber}:${columnName(sheet.layout.metadataIndexes.deleted_at + 1)}${record._rowNumber}`,
+    ),
     valueInputOption: "RAW",
     requestBody: { values: [[new Date().toISOString()]] },
   });

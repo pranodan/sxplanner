@@ -41,8 +41,8 @@ export default function WeekView({ anchor, casesByDate, selectedDate, onSelectDa
                   const meta = consultantMeta(c.consultant, settings);
                   return (
                     <span key={c.id} className="rounded-[5px] px-1.5 py-1 text-[10px] font-medium leading-tight" style={{ backgroundColor: `${meta.color}14`, color: meta.color }}>
-                      <span className="block truncate font-semibold">{c.patient_name}</span>
-                      <span className="block truncate opacity-80">{c.procedure}</span>
+                      <span className="block truncate font-semibold uppercase">{c.patient_name}</span>
+                      <span className="block truncate opacity-80 uppercase">{c.procedure}</span>
                     </span>
                   );
                 })}

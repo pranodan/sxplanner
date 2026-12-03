@@ -16,7 +16,7 @@ const COLUMNS = [
 ];
 
 function csvCell(value) {
-  const text = value == null ? "" : String(value);
+  const text = value == null ? "" : String(value).toUpperCase();
   return `"${text.replace(/"/g, '""')}"`;
 }
 
@@ -84,7 +84,7 @@ export function downloadPDF(cases, title = "KIST Surgical Schedule") {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14);
     doc.setTextColor(15, 23, 42);
-    doc.text(title, margin, margin + 6);
+    doc.text(title.toUpperCase(), margin, margin + 6);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
@@ -97,7 +97,7 @@ export function downloadPDF(cases, title = "KIST Surgical Schedule") {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
     COLUMNS.forEach((col) => {
-      doc.text(col.header, x + 4, margin + 42);
+      doc.text(col.header.toUpperCase(), x + 4, margin + 42);
       x += col.width;
     });
   };
@@ -122,7 +122,7 @@ export function downloadPDF(cases, title = "KIST Surgical Schedule") {
     let x = margin;
     doc.setTextColor(15, 23, 42);
     COLUMNS.forEach((col) => {
-      const text = doc.splitTextToSize(String(col.value(c)), col.width - 8)[0] || "—";
+      const text = doc.splitTextToSize(String(col.value(c)).toUpperCase(), col.width - 8)[0] || "—";
       doc.text(text, x + 4, y);
       x += col.width;
     });
