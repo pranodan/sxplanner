@@ -236,9 +236,11 @@ export default function CaseForm({ initial, onSubmit, onCancel, submitting, exis
             <input className={inputCls} value={form.chronic_disease_other} onChange={(e) => set("chronic_disease_other", e.target.value)} placeholder="e.g. COPD" />
           </Field>
         ) : null}
-        <Field label="Implant" required error={errors.implant}>
-          <input className={inputCls} value={form.implant} onChange={(e) => set("implant", e.target.value)} placeholder="e.g. TKA prosthesis size 3" />
-        </Field>
+        {!isAkb ? (
+          <Field label="Implant" required error={errors.implant}>
+            <input className={inputCls} value={form.implant} onChange={(e) => set("implant", e.target.value)} placeholder="e.g. TKA prosthesis size 3" />
+          </Field>
+        ) : null}
       </section>
 
       <section className="space-y-3.5 rounded-xl border border-[#E2E8F0] bg-card p-3.5">
