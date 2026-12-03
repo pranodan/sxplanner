@@ -32,11 +32,13 @@ export function useClinical() {
     if (!user) {
       setCases([]);
       setLoading(false);
+      setSyncState({ syncing: false, error: null, offline: false });
       return;
     }
-    setSyncState({ syncing: true });
+    setSyncState({ syncing: true, error: null });
     try {
       const items = await listCases();
+      if (!Array.isArray(items)) throw new Error("The case service returned an invalid response.");
       setCases(items);
       const at = new Date().toISOString();
       setCachedAt(at);

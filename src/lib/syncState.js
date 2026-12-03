@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 let state = { syncedAt: null, syncing: false, offline: false, error: null };
 const listeners = new Set();
@@ -13,13 +13,12 @@ export function getSyncState() {
 }
 
 export function useSyncStatus() {
-  const [value, setValue] = useState(state);
-  useEffect(() => {
-    const listener = (next) => setValue(next);
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
-  return value;
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSyncState,
+    getSyncState,
+  );
 }

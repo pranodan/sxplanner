@@ -84,7 +84,7 @@ function getSpreadsheetId() {
 }
 
 function getSheetRange(suffix) {
-  const tab = (process.env.GOOGLE_SHEETS_TAB || "Cases").replace(/'/g, "''");
+  const tab = (process.env.GOOGLE_SHEETS_TAB || "Form responses 1").replace(/'/g, "''");
   return `'${tab}'!${suffix}`;
 }
 
@@ -216,7 +216,7 @@ async function readSheet() {
   const values = response.data.values || [];
 
   if (values.length === 0 || !values[0].some((value) => String(value ?? "").trim())) {
-    throw new Error(`Google Sheets tab "${process.env.GOOGLE_SHEETS_TAB || "Cases"}" has no header row.`);
+    throw new Error(`Google Sheets tab "${process.env.GOOGLE_SHEETS_TAB || "Form responses 1"}" has no header row.`);
   }
 
   const headers = values[0].map((value) => String(value).trim());
