@@ -1,6 +1,6 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
-import { getSupabaseAdminClient } from "@/lib/supabase.server";
+import { getSupabaseUserClient } from "@/lib/supabase.server";
 import { getSupabaseClient } from "@/lib/supabase";
 
 export const supabaseAuthMiddleware = createMiddleware({ type: "function" })
@@ -18,7 +18,7 @@ export const supabaseAuthMiddleware = createMiddleware({ type: "function" })
       throw new Error("Authentication required.");
     }
 
-    const supabase = getSupabaseAdminClient();
+    const supabase = getSupabaseUserClient(token);
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData.user) {
       setResponseStatus(401);

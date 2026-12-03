@@ -19,3 +19,22 @@ export function getSupabaseAdminClient() {
 
   return client;
 }
+
+export function getSupabaseUserClient(accessToken) {
+  const url = process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
+
+  if (!url || !anonKey) {
+    throw new Error("Server Supabase configuration is missing.");
+  }
+
+  return createClient(url, anonKey, {
+    global: {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
+}
