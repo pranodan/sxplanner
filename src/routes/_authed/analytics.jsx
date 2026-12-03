@@ -32,10 +32,10 @@ function Stat({ label, value, hint }) {
 }
 
 function AnalyticsPage() {
-  const { user } = useAuth();
+  const { user, onlyMyCases } = useAuth();
   const { settings } = useAppSettings();
   const { cases: allCases, dataSource } = useClinical();
-  const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
+  const cases = useMemo(() => visibleCases(allCases, user, onlyMyCases), [allCases, onlyMyCases, user]);
   const sourceColor = dataSource === "akb" ? "#EA580C" : "#2563EB";
   const today = todayISO();
 

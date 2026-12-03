@@ -23,11 +23,11 @@ const VIEWS = [
 ];
 
 function CalendarPage() {
-  const { user } = useAuth();
+  const { user, onlyMyCases } = useAuth();
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { cases: allCases } = useClinical();
-  const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
+  const cases = useMemo(() => visibleCases(allCases, user, onlyMyCases), [allCases, onlyMyCases, user]);
 
   const today = todayISO();
   const agendaRef = useRef(null);

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAuthMiddleware } from "@/lib/auth-middleware";
-import { getSupabaseAdminClient, getSupabaseUserClient } from "@/lib/supabase.server";
+import { getSupabaseAdminClient, getSupabaseUserClient, verifySupabasePassword } from "@/lib/supabase.server";
 import {
   createSheetCase,
   deleteSheetCase,
@@ -62,9 +62,17 @@ const userPatchSchema = z.object({
     .optional(),
 }).strict();
 const sourceSchema = z.object({ dataSource: z.enum(["kist", "akb"]) }).strict();
+const SUPERADMIN_OWNER_EMAIL = "cbjdsports@gmail.com";
 
 function requireAdmin(user) {
   if (user.role !== "admin") throw new Error("Administrator access is required.");
+}
+
+function requireOwnerSuperadmin(user) {
+  requireAdmin(user);
+  if (user.email?.trim().toLowerCase() !== SUPERADMIN_OWNER_EMAIL) {
+    throw new Error("Only the protected Superadmin account can transfer its role.");
+  }
 }
 
 export const listCases = createServerFn({ method: "GET" })
@@ -155,6 +163,20 @@ export const updateUserProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     requireAdmin(context.user);
     const { id, ...patch } = data;
+    if (patch.role === "user") {
+      const { data: target, error: targetError } = await getSupabaseAdminClient()
+        .from("profiles")
+        .select("email")
+        .eq("id", id)
+        .maybeSingle();
+      if (targetError) throw new Error("Could not verify the account role change.");
+      if (
+        target?.email?.trim().toLowerCase() === SUPERADMIN_OWNER_EMAIL ||
+        (id === context.user.id && context.user.email?.trim().toLowerCase() === SUPERADMIN_OWNER_EMAIL)
+      ) {
+        throw new Error("Use the protected Superadmin transfer flow to step down.");
+      }
+    }
     const { data: profile, error } = await getSupabaseUserClient(context.accessToken)
       .from("profiles")
       .update({ ...patch, updated_at: new Date().toISOString() })
@@ -163,6 +185,66 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error("Could not update team access.");
     return profile;
+  });
+
+export const verifySuperadminPassword = createServerFn({ method: "POST" })
+  .middleware([supabaseAuthMiddleware])
+  .validator(z.object({ password: z.string().min(1).max(1024) }).strict())
+  .handler(async ({ data, context }) => {
+    requireOwnerSuperadmin(context.user);
+    await verifySupabasePassword(context.user.email, data.password, context.user.id);
+    return { verified: true };
+  });
+
+export const transferSuperadmin = createServerFn({ method: "POST" })
+  .middleware([supabaseAuthMiddleware])
+  .validator(z.object({
+    password: z.string().min(1).max(1024),
+    successorId: z.string().uuid(),
+  }).strict())
+  .handler(async ({ data, context }) => {
+    requireOwnerSuperadmin(context.user);
+    await verifySupabasePassword(context.user.email, data.password, context.user.id);
+    if (data.successorId === context.user.id) {
+      throw new Error("Choose another approved user as the successor.");
+    }
+
+    const admin = getSupabaseAdminClient();
+    const { data: successor, error: successorError } = await admin
+      .from("profiles")
+      .select("id, email, full_name, approved")
+      .eq("id", data.successorId)
+      .maybeSingle();
+    if (successorError) throw new Error("Could not verify the selected successor.");
+    if (!successor || successor.approved !== true) {
+      throw new Error("The selected successor must be an approved user.");
+    }
+
+    const timestamp = new Date().toISOString();
+    const { data: promoted, error: promoteError } = await admin
+      .from("profiles")
+      .update({ role: "admin", updated_at: timestamp })
+      .eq("id", successor.id)
+      .select("id, role")
+      .single();
+    if (promoteError || promoted?.role !== "admin") {
+      throw new Error("Could not promote the selected successor. Your role was not changed.");
+    }
+
+    const { data: owner, error: demoteError } = await admin
+      .from("profiles")
+      .update({ role: "user", updated_at: new Date().toISOString() })
+      .eq("id", context.user.id)
+      .select("id, email, full_name, role")
+      .single();
+    if (demoteError) {
+      throw new Error("The successor is now a Superadmin, but your role could not be changed. Both accounts currently retain Superadmin access.");
+    }
+
+    return {
+      successor: { id: successor.id, email: successor.email, full_name: successor.full_name, role: "admin" },
+      owner,
+    };
   });
 
 export const inviteUser = createServerFn({ method: "POST" })

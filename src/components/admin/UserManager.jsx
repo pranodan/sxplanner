@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Loader2, MailPlus, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { CONSULTANT_NAMES, consultantMeta } from "@/lib/clinical";
 import { useAppSettings } from "@/lib/appSettings";
 import { useAuth } from "@/lib/AuthContext";
-import { inviteUser, listUsers, updateUserProfile } from "@/lib/server-fns";
+import { inviteUser, listUsers, transferSuperadmin, updateUserProfile, verifySuperadminPassword } from "@/lib/server-fns";
 import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const selectCls = "h-9 w-full rounded-[8px] border border-[#E2E8F0] bg-white px-2 text-[12px] outline-none focus:border-primary";
 
 export default function UserManager() {
+  const navigate = useNavigate();
   const { settings } = useAppSettings();
   const { user: currentUser, refresh } = useAuth();
   const [users, setUsers] = useState([]);
@@ -18,6 +28,13 @@ export default function UserManager() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("user");
   const [busy, setBusy] = useState(false);
+  const [successionOpen, setSuccessionOpen] = useState(false);
+  const [successionStep, setSuccessionStep] = useState("password");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [successorId, setSuccessorId] = useState("");
+  const [successionBusy, setSuccessionBusy] = useState(false);
+  const [successionError, setSuccessionError] = useState("");
+  const consultantNames = [...new Set([...CONSULTANT_NAMES, ...Object.keys(settings.consultants || {})])];
 
   const load = useCallback(async () => {
     setLoadError("");
@@ -63,7 +80,57 @@ export default function UserManager() {
     }
   };
 
+  const openSuccessionFlow = () => {
+    setSuccessionStep("password");
+    setOwnerPassword("");
+    setSuccessorId("");
+    setSuccessionError("");
+    setSuccessionOpen(true);
+  };
+
+  const handleSuccessionOpenChange = (open) => {
+    setSuccessionOpen(open);
+    if (!open) {
+      setOwnerPassword("");
+      setSuccessorId("");
+      setSuccessionError("");
+      setSuccessionStep("password");
+    }
+  };
+
+  const verifyOwnerPassword = async (event) => {
+    event.preventDefault();
+    setSuccessionError("");
+    setSuccessionBusy(true);
+    try {
+      await verifySuperadminPassword({ data: { password: ownerPassword } });
+      setSuccessionStep("successor");
+    } catch (err) {
+      setSuccessionError(err?.message || "The password could not be verified.");
+    } finally {
+      setSuccessionBusy(false);
+    }
+  };
+
+  const transferOwnerRole = async (event) => {
+    event.preventDefault();
+    setSuccessionError("");
+    setSuccessionBusy(true);
+    try {
+      await transferSuperadmin({ data: { password: ownerPassword, successorId } });
+      handleSuccessionOpenChange(false);
+      toast.success("Superadmin role transferred.");
+      await refresh();
+      await navigate({ to: "/", replace: true });
+    } catch (err) {
+      setSuccessionError(err?.message || "Could not transfer the Superadmin role.");
+    } finally {
+      setSuccessionBusy(false);
+    }
+  };
+
   return (
+    <>
     <div className="space-y-4">
       <form onSubmit={invite} className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
         <h2 className="font-heading text-sm font-bold">Invite a team member</h2>
@@ -121,10 +188,26 @@ export default function UserManager() {
                       <Switch checked={u.approved === true} onCheckedChange={(approved) => patch(u.id, { approved })} />
                       Approved
                     </label>
-                    <select value={u.role || "user"} onChange={(e) => patch(u.id, { role: e.target.value })} className="h-8 w-28 rounded-full border border-[#E2E8F0] bg-white px-2 text-[11px] font-semibold outline-none focus:border-primary">
-                      <option value="user">User</option>
-                      <option value="admin">Superadmin</option>
-                    </select>
+                    {u.email?.trim().toLowerCase() === "cbjdsports@gmail.com" ? (
+                      u.id === currentUser?.id ? (
+                        <button
+                          type="button"
+                          onClick={openSuccessionFlow}
+                          className="h-8 rounded-full border border-amber-300 bg-amber-50 px-3 text-[10px] font-bold text-amber-900"
+                        >
+                          Transfer &amp; step down
+                        </button>
+                      ) : (
+                        <span className="rounded-full border border-[#E2E8F0] bg-secondary px-3 py-1.5 text-[10px] font-bold">
+                          Protected Superadmin
+                        </span>
+                      )
+                    ) : (
+                      <select value={u.role || "user"} onChange={(e) => patch(u.id, { role: e.target.value })} className="h-8 w-28 rounded-full border border-[#E2E8F0] bg-white px-2 text-[11px] font-semibold outline-none focus:border-primary">
+                        <option value="user">User</option>
+                        <option value="admin">Superadmin</option>
+                      </select>
+                    )}
                   </div>
                 </div>
 
@@ -141,7 +224,7 @@ export default function UserManager() {
                     className={`${selectCls} uppercase`}
                   />
                   <datalist id={`consultants-${u.id}`}>
-                    {CONSULTANT_NAMES.map((name) => (
+                    {consultantNames.map((name) => (
                       <option key={name} value={name}>{consultantMeta(name, settings).short}</option>
                     ))}
                   </datalist>
@@ -169,11 +252,103 @@ export default function UserManager() {
                     View all cases
                   </label>
                 </div>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  Consultant mappings may be shared by multiple users.
+                </p>
               </li>
             ))}
           </ul>
         )}
       </div>
     </div>
+    <Dialog open={successionOpen} onOpenChange={handleSuccessionOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Transfer Superadmin role</DialogTitle>
+          <DialogDescription>
+            Confirm your password first. Then choose an approved successor; they will be promoted before your account is stepped down.
+          </DialogDescription>
+        </DialogHeader>
+        {successionStep === "password" ? (
+          <form onSubmit={verifyOwnerPassword} className="space-y-3">
+            <label className="block space-y-1 text-[11px] font-semibold">
+              Current account password
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={ownerPassword}
+                onChange={(event) => setOwnerPassword(event.target.value)}
+                className={selectCls}
+              />
+            </label>
+            {successionError ? <p role="alert" className="text-[11px] text-destructive">{successionError}</p> : null}
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => handleSuccessionOpenChange(false)}
+                className="h-9 rounded-full border border-[#E2E8F0] px-4 text-[11px] font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={successionBusy || !ownerPassword}
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-[11px] font-semibold text-white disabled:opacity-60"
+              >
+                {successionBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                Verify password
+              </button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <form onSubmit={transferOwnerRole} className="space-y-3">
+            <label className="block space-y-1 text-[11px] font-semibold">
+              Choose the next Superadmin
+              <select
+                required
+                value={successorId}
+                onChange={(event) => setSuccessorId(event.target.value)}
+                className={selectCls}
+              >
+                <option value="">Select an approved user</option>
+                {users
+                  .filter((candidate) => candidate.id !== currentUser?.id && candidate.approved === true)
+                  .map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.full_name || candidate.email} — {candidate.email}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {!users.some((candidate) => candidate.id !== currentUser?.id && candidate.approved === true) ? (
+              <p className="text-[11px] text-amber-800">There are no other approved users to promote.</p>
+            ) : null}
+            {successionError ? <p role="alert" className="text-[11px] text-destructive">{successionError}</p> : null}
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => {
+                  setSuccessionStep("password");
+                  setSuccessionError("");
+                }}
+                className="h-9 rounded-full border border-[#E2E8F0] px-4 text-[11px] font-semibold"
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                disabled={successionBusy || !successorId}
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-[11px] font-semibold text-white disabled:opacity-60"
+              >
+                {successionBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                Assign Superadmin and step down
+              </button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

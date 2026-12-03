@@ -23,8 +23,14 @@ export const COVERAGE_OPTIONS = ["Insurance", "Package"];
 
 export function consultantMeta(name, settings) {
   const consultant = CONSULTANTS.find((item) => item.name === name);
-  if (!consultant) return { name: name || "Unassigned", short: name || "Unassigned", color: "#64748B" };
-  const config = settings?.consultants?.[consultant.name];
+  const config = settings?.consultants?.[name];
+  if (!consultant) {
+    return {
+      name: name || "Unassigned",
+      short: config?.display_name || name || "Unassigned",
+      color: config?.color || "#64748B",
+    };
+  }
   return {
     ...consultant,
     short: config?.display_name || consultant.short,
@@ -115,10 +121,11 @@ export function missingFields(c) {
   return CRITICAL_FIELDS.filter((field) => !c?.[field.key]).map((field) => field.label);
 }
 
-export function visibleCases(cases, user) {
+export function visibleCases(cases, user, onlyMyCases = false) {
   if (!user) return [];
-  if (user.role === "admin" || user.can_view_all_cases === true) return cases;
   const mapped = user.mapped_consultant_name;
+  const canViewAll = user.role === "admin" || user.can_view_all_cases === true;
+  if (canViewAll && (!onlyMyCases || !mapped)) return cases;
   if (!mapped) return [];
   return cases.filter((c) => String(c.consultant || "").trim().toUpperCase() === String(mapped).trim().toUpperCase());
 }

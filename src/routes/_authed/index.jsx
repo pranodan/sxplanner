@@ -17,10 +17,10 @@ export const Route = createFileRoute("/_authed/")({
 });
 
 function DashboardPage() {
-  const { user } = useAuth();
+  const { user, onlyMyCases } = useAuth();
   const { settings } = useAppSettings();
   const { cases: allCases, loading, dataSource } = useClinical();
-  const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
+  const cases = useMemo(() => visibleCases(allCases, user, onlyMyCases), [allCases, onlyMyCases, user]);
 
   const today = todayISO();
   const [selectedDate, setSelectedDate] = useState(today);

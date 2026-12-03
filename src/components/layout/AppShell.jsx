@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useSyncStatus } from "@/lib/syncState";
 import { useAppSettings } from "@/lib/appSettings";
@@ -12,7 +13,7 @@ const BASE_NAV_ITEMS = [
 ];
 
 export default function AppShell({ children }) {
-  const { user, dataSources, activeDataSource, setActiveDataSource } = useAuth();
+  const { user, dataSources, activeDataSource, setActiveDataSource, onlyMyCases, setOnlyMyCases } = useAuth();
   const { settings } = useAppSettings();
   const syncStatus = useSyncStatus();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -24,6 +25,9 @@ export default function AppShell({ children }) {
   ];
   const isAkb = activeDataSource === "akb";
   const sourceLabel = isAkb ? "AKB Center" : "KIST";
+  const canChooseCaseView = Boolean(
+    user?.mapped_consultant_name && (user.role === "admin" || user.can_view_all_cases === true),
+  );
 
   useEffect(() => {
     const pageName =
@@ -109,6 +113,23 @@ export default function AppShell({ children }) {
                 </Link>
               );
             })}
+            {canChooseCaseView ? (
+              <button
+                type="button"
+                aria-pressed={onlyMyCases}
+                aria-label={onlyMyCases ? "Show all cases" : "Show only my cases"}
+                onClick={() => setOnlyMyCases(!onlyMyCases)}
+                className={cn(
+                  "ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                  onlyMyCases
+                    ? "border-primary bg-primary text-white"
+                    : "border-[#E2E8F0] bg-white text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                {onlyMyCases ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                {onlyMyCases ? "My cases" : "All cases"}
+              </button>
+            ) : null}
           </nav>
         </div>
       </header>

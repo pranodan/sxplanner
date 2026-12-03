@@ -14,13 +14,13 @@ export const Route = createFileRoute("/_authed/cases/")({
 });
 
 function CasesPage() {
-  const { user } = useAuth();
+  const { user, onlyMyCases } = useAuth();
   const { settings } = useAppSettings();
   const { cases: allCases, loading, dataSource } = useClinical();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   useEffect(() => setFilters(EMPTY_FILTERS), [dataSource]);
-  const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
+  const cases = useMemo(() => visibleCases(allCases, user, onlyMyCases), [allCases, onlyMyCases, user]);
   const filtered = useMemo(() => applyFilters(cases, filters, searchMatches), [cases, filters]);
   const duplicates = useMemo(() => duplicateIds(cases, settings), [cases, settings]);
 

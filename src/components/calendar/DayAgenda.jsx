@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarPlus, AlertTriangle } from "lucide-react";
-import { duplicateIds, fmtLong, missingFields } from "@/lib/clinical";
+import { consultantMeta, duplicateIds, fmtLong, missingFields } from "@/lib/clinical";
 import { useAppSettings } from "@/lib/appSettings";
 import CaseCard from "@/components/cases/CaseCard";
 
@@ -35,9 +35,15 @@ export default function DayAgenda({ date, cases }) {
                 key={caseItem.id}
                 to="/cases/$caseId"
                 params={{ caseId: caseItem.id }}
-                className="block truncate rounded-lg px-2.5 py-1.5 text-[12px] font-semibold uppercase text-foreground hover:bg-secondary"
+                aria-label={`${caseItem.patient_name || "Unnamed patient"} — ${consultantMeta(caseItem.consultant, settings).short}`}
+                className="flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold uppercase text-foreground hover:bg-secondary"
               >
-                {caseItem.patient_name || "Unnamed patient"}
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: consultantMeta(caseItem.consultant, settings).color }}
+                />
+                <span className="truncate">{caseItem.patient_name || "Unnamed patient"}</span>
               </Link>
             ))}
           </div>

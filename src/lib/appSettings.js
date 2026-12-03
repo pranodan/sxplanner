@@ -24,20 +24,28 @@ export const DEFAULT_APP_SETTINGS = {
 export function normalizeAppSettings(value) {
   const saved = value && typeof value === "object" ? value : {};
   const consultants = Object.fromEntries(
-    CONSULTANTS.map((consultant) => {
-      const current = saved.consultants?.[consultant.name];
-      return [
-        consultant.name,
-        {
-          color: /^#[\da-f]{6}$/i.test(current?.color || "") ? current.color : consultant.color,
-          display_name:
-            typeof current?.display_name === "string" && current.display_name.trim()
-              ? current.display_name.trim()
-              : consultant.short,
-        },
-      ];
-    }),
+    Object.entries(saved.consultants && typeof saved.consultants === "object" ? saved.consultants : {})
+      .filter(([name, current]) => name.trim() && current && typeof current === "object")
+      .map(([name, current]) => {
+        const standard = CONSULTANTS.find((consultant) => consultant.name === name);
+        return [
+          name,
+          {
+            color: /^#[\da-f]{6}$/i.test(current.color || "") ? current.color : standard?.color || "#64748B",
+            display_name:
+              typeof current.display_name === "string" && current.display_name.trim()
+                ? current.display_name.trim()
+                : standard?.short || name,
+          },
+        ];
+      }),
   );
+  for (const consultant of CONSULTANTS) {
+    consultants[consultant.name] = {
+      color: consultants[consultant.name]?.color || consultant.color,
+      display_name: consultants[consultant.name]?.display_name || consultant.short,
+    };
+  }
   const duplicateFields = Array.isArray(saved.duplicate_match_fields)
     ? saved.duplicate_match_fields.filter((field) =>
         ["patient_name", "surgery_date", "procedure", "contact_number"].includes(field),

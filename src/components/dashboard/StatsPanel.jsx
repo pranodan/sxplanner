@@ -17,6 +17,7 @@ export default function StatsPanel({ cases, dataSource }) {
   const perConsultant = consultantNames.map((name) => {
     const meta = consultantMeta(name, settings);
     return {
+      key: name,
       name: meta.short,
       color: meta.color,
       value: cases.filter((item) => item.consultant === name).length,
@@ -40,24 +41,68 @@ export default function StatsPanel({ cases, dataSource }) {
     <div className="space-y-3">
       <div className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
         <h3 className="font-heading text-[13px] font-bold">Cases by consultant</h3>
-        <div className="mt-2 h-[132px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={perConsultant} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-              <XAxis dataKey="name" tickFormatter={(value) => String(value).toUpperCase()} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
-              <Tooltip
-                labelFormatter={(value) => String(value).toUpperCase()}
-                formatter={(value, name) => [value, String(name).toUpperCase()]}
-                contentStyle={TOOLTIP_STYLE}
-                cursor={{ fill: "rgba(13,148,136,0.06)" }}
-              />
-              <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={26}>
+        {dataSource === "akb" ? (
+          perConsultant.length === 0 ? (
+            <p className="mt-3 text-xs text-muted-foreground">No consultant cases to display.</p>
+          ) : (
+            <div className="mt-2 flex items-center gap-2">
+              <div className="h-[132px] w-[45%] shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={perConsultant}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={25}
+                      outerRadius={55}
+                      paddingAngle={2}
+                      stroke="none"
+                    >
+                      {perConsultant.map((entry) => (
+                        <Cell key={entry.key} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      labelFormatter={(value) => String(value).toUpperCase()}
+                      formatter={(value, name) => [value, String(name).toUpperCase()]}
+                      contentStyle={TOOLTIP_STYLE}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="max-h-[128px] min-w-0 flex-1 space-y-1 overflow-y-auto">
                 {perConsultant.map((entry) => (
-                  <Cell key={entry.name} fill={entry.color} />
+                  <li key={entry.key} className="flex items-center justify-between gap-2 text-[10px]">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
+                      <span className="truncate uppercase text-muted-foreground">{entry.name}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold">{entry.value}</span>
+                  </li>
                 ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+              </ul>
+            </div>
+          )
+        ) : (
+          <div className="mt-2 h-[132px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={perConsultant} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                <XAxis dataKey="name" tickFormatter={(value) => String(value).toUpperCase()} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
+                <Tooltip
+                  labelFormatter={(value) => String(value).toUpperCase()}
+                  formatter={(value, name) => [value, String(name).toUpperCase()]}
+                  contentStyle={TOOLTIP_STYLE}
+                  cursor={{ fill: "rgba(13,148,136,0.06)" }}
+                />
+                <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={26}>
+                  {perConsultant.map((entry) => (
+                    <Cell key={entry.key} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </div>
 
       <div className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">

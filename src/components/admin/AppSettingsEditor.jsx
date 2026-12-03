@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
-import { CONSULTANTS, DUPLICATE_FIELD_LABELS } from "@/lib/clinical";
+import { CONSULTANTS, CONSULTANT_NAMES, consultantMeta, DUPLICATE_FIELD_LABELS } from "@/lib/clinical";
+import { useAuth } from "@/lib/AuthContext";
 import {
   APP_SETTINGS_QUERY_KEY,
   normalizeAppSettings,
   useAppSettings,
 } from "@/lib/appSettings";
 import { saveAppSettings } from "@/lib/server-fns";
+import { useClinical } from "@/lib/useClinical";
 
 const inputCls =
   "h-10 w-full rounded-[9px] border border-[#E2E8F0] bg-white px-3 text-[12px] outline-none focus:border-primary";
@@ -16,9 +18,18 @@ const DUPLICATE_FIELDS = ["patient_name", "surgery_date", "procedure", "contact_
 
 export default function AppSettingsEditor() {
   const queryClient = useQueryClient();
+  const { activeDataSource } = useAuth();
+  const { cases } = useClinical();
   const { settings, isPending, error, refetch } = useAppSettings();
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [newAkbConsultant, setNewAkbConsultant] = useState("");
+
+  const akbConsultants = useMemo(() => {
+    const savedNames = Object.keys(draft?.consultants || {}).filter((name) => !CONSULTANT_NAMES.includes(name));
+    const caseNames = activeDataSource === "akb" ? cases.map((item) => item.consultant).filter(Boolean) : [];
+    return [...new Set([...savedNames, ...caseNames])].sort((a, b) => a.localeCompare(b));
+  }, [activeDataSource, cases, draft?.consultants]);
 
   useEffect(() => {
     if (!isPending && !error) setDraft(settings);
@@ -30,9 +41,25 @@ export default function AppSettingsEditor() {
       ...current,
       consultants: {
         ...current.consultants,
-        [name]: { ...current.consultants[name], ...changes },
+        [name]: {
+          ...current.consultants[name],
+          color: current.consultants[name]?.color || consultantMeta(name, current).color,
+          display_name: current.consultants[name]?.display_name || consultantMeta(name, current).short,
+          ...changes,
+        },
       },
     }));
+
+  const addAkbConsultant = () => {
+    const name = newAkbConsultant.trim().toUpperCase();
+    if (!name || name.length > 200) return;
+    if ([...akbConsultants, ...CONSULTANT_NAMES].some((existing) => existing.toUpperCase() === name)) {
+      toast.error("That consultant is already listed.");
+      return;
+    }
+    patchConsultant(name, { color: "#64748B", display_name: name });
+    setNewAkbConsultant("");
+  };
 
   const toggleDuplicateField = (field) => {
     const fields = draft.duplicate_match_fields.includes(field)
@@ -137,9 +164,11 @@ export default function AppSettingsEditor() {
         <p className="mt-1 text-[11px] text-muted-foreground">
           Display labels and colors are applied across schedules, cards and analytics. Original consultant names remain unchanged in records.
         </p>
-        <div className="mt-3 space-y-2">
+        <h3 className="mt-4 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">KIST</h3>
+        <div className="mt-2 space-y-2">
           {CONSULTANTS.map((consultant) => {
-            const config = draft.consultants[consultant.name];
+            const meta = consultantMeta(consultant.name, draft);
+            const config = draft.consultants[consultant.name] || { color: meta.color, display_name: meta.short };
             return (
               <div
                 key={consultant.name}
@@ -171,6 +200,79 @@ export default function AppSettingsEditor() {
             );
           })}
         </div>
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">AKB Center</h3>
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              Names are discovered from AKB cases when that workspace is active; you can also add one manually.
+            </p>
+          </div>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <input
+              className={inputCls}
+              aria-label="New AKB Center consultant name"
+              maxLength={200}
+              value={newAkbConsultant}
+              onChange={(event) => setNewAkbConsultant(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addAkbConsultant();
+                }
+              }}
+              placeholder="Consultant name"
+            />
+            <button
+              type="button"
+              onClick={addAkbConsultant}
+              disabled={!newAkbConsultant.trim()}
+              className="h-10 shrink-0 rounded-full border border-[#E2E8F0] px-3 text-[11px] font-semibold disabled:opacity-50"
+            >
+              Add
+            </button>
+          </div>
+        </div>
+        {akbConsultants.length ? (
+          <div className="mt-2 space-y-2">
+            {akbConsultants.map((name) => {
+              const meta = consultantMeta(name, draft);
+              const config = draft.consultants[name] || { color: meta.color, display_name: meta.short };
+              return (
+                <div
+                  key={name}
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(100px,0.8fr)_52px] items-center gap-2 rounded-lg border border-[#E2E8F0] p-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-semibold">{name}</p>
+                    <input
+                      className={`${inputCls} mt-1`}
+                      aria-label={`Display name for ${name}`}
+                      maxLength={80}
+                      required
+                      value={config.display_name}
+                      onChange={(event) => patchConsultant(name, { display_name: event.target.value })}
+                    />
+                  </div>
+                  <label className="text-[10px] font-semibold">
+                    Color
+                    <input
+                      type="color"
+                      aria-label={`Color for ${name}`}
+                      className="mt-1 h-10 w-full cursor-pointer rounded-lg border border-[#E2E8F0] bg-white p-1"
+                      value={config.color}
+                      onChange={(event) => patchConsultant(name, { color: event.target.value })}
+                    />
+                  </label>
+                  <span className="text-center text-[10px] text-muted-foreground">{config.color}</span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-2 rounded-lg border border-dashed border-[#E2E8F0] px-3 py-4 text-center text-[11px] text-muted-foreground">
+            No AKB consultants loaded yet. Switch to the AKB Center workspace or add a name above.
+          </p>
+        )}
       </section>
 
       <section className="rounded-xl border border-[#E2E8F0] bg-card p-4">

@@ -47,6 +47,7 @@ export const authQuery = queryOptions({
 
 const AuthContext = createContext(null);
 const ACTIVE_SOURCE_KEY = "sxplanner.active-source";
+const CASE_VIEW_KEY = "sxplanner.only-my-cases";
 
 function allowedSources(user) {
   const sources = Array.isArray(user?.data_sources)
@@ -59,6 +60,7 @@ export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const { data, error, isPending } = useQuery(authQuery);
   const [sourceSelection, setSourceSelection] = useState(null);
+  const [caseViewSelection, setCaseViewSelection] = useState(null);
 
   useEffect(() => {
     const { data: authListener } = getSupabaseClient().auth.onAuthStateChange(() => {
@@ -81,6 +83,14 @@ export function AuthProvider({ children }) {
     const activeDataSource = sources.includes(savedSource)
       ? savedSource
       : sources.includes("kist") ? "kist" : sources[0];
+    let onlyMyCases = caseViewSelection?.userId === user?.id ? caseViewSelection.onlyMyCases : null;
+    if (onlyMyCases === null && user?.id && typeof window !== "undefined") {
+      try {
+        onlyMyCases = window.localStorage.getItem(`${CASE_VIEW_KEY}:${user.id}`) === "true";
+      } catch {
+        onlyMyCases = false;
+      }
+    }
 
     return {
       user: data?.user ?? null,
@@ -88,6 +98,18 @@ export function AuthProvider({ children }) {
       isLoadingAuth: isPending,
       dataSources: sources,
       activeDataSource,
+      onlyMyCases: onlyMyCases === true,
+      setOnlyMyCases: (value) => {
+        const nextValue = Boolean(value);
+        if (user?.id && typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem(`${CASE_VIEW_KEY}:${user.id}`, String(nextValue));
+          } catch {
+            // The case-view preference is best-effort; permissions are checked separately.
+          }
+        }
+        setCaseViewSelection({ userId: user?.id, onlyMyCases: nextValue });
+      },
       setActiveDataSource: (source) => {
         if (!sources.includes(source)) throw new Error("You do not have access to that data source.");
         if (user?.id && typeof window !== "undefined") {
@@ -113,7 +135,7 @@ export function AuthProvider({ children }) {
         window.location.assign(url.href);
       },
     };
-  }, [data, error, isPending, queryClient, sourceSelection]);
+  }, [caseViewSelection, data, error, isPending, queryClient, sourceSelection]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
