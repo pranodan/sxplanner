@@ -10,7 +10,10 @@ import {
   SEX_OPTIONS,
   SIDE_OPTIONS,
   todayISO,
+  consultantMeta,
+  caseRuleWarnings,
 } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 import { cn } from "@/lib/utils";
 
 const EMPTY = {
@@ -109,9 +112,11 @@ function Checks({ options, value, onChange }) {
   );
 }
 
-export default function CaseForm({ initial, onSubmit, onCancel, submitting }) {
+export default function CaseForm({ initial, onSubmit, onCancel, submitting, existingCases = [] }) {
+  const { settings } = useAppSettings();
   const [form, setForm] = useState(() => ({ ...EMPTY, ...(initial || {}) }));
   const [errors, setErrors] = useState({});
+  const warnings = initial ? [] : caseRuleWarnings(form, existingCases, settings);
 
   const set = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -182,6 +187,15 @@ export default function CaseForm({ initial, onSubmit, onCancel, submitting }) {
           {errorCount} field{errorCount === 1 ? "" : "s"} need attention before this case can be saved.
         </div>
       ) : null}
+      {warnings.length > 0 ? (
+        <div role="status" className="rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
+          <p className="font-semibold">Please review these scheduling warnings:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {warnings.map((warning) => <li key={warning}>{warning}</li>)}
+          </ul>
+          <p className="mt-1">You can still save this case.</p>
+        </div>
+      ) : null}
 
       <section className="space-y-3.5 rounded-xl border border-[#E2E8F0] bg-card p-3.5">
         <h2 className="font-heading text-sm font-bold">Patient</h2>
@@ -226,7 +240,7 @@ export default function CaseForm({ initial, onSubmit, onCancel, submitting }) {
             <option value="">Select consultant</option>
             {CONSULTANT_NAMES.map((name) => (
               <option key={name} value={name}>
-                {name}
+                {consultantMeta(name, settings).short}
               </option>
             ))}
           </select>

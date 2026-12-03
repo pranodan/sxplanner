@@ -1,25 +1,29 @@
 import { chronicSummary, fmtLong, graftSummary } from "@/lib/clinical";
+import { consultantMeta } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 import { cn } from "@/lib/utils";
 
-function valueOf(caseItem, key) {
+function valueOf(caseItem, key, settings) {
   if (!caseItem) return "—";
   if (key === "chronic_diseases") return chronicSummary(caseItem) || "—";
   if (key === "graft_harvest") return graftSummary(caseItem) || "—";
   if (key === "surgery_date") return caseItem.surgery_date ? fmtLong(caseItem.surgery_date) : "—";
   if (key === "created_date") return caseItem.created_date ? new Date(caseItem.created_date).toLocaleString("en-GB") : "—";
+  if (key === "consultant") return consultantMeta(caseItem.consultant, settings).short;
   return caseItem[key] || "—";
 }
 
 const alignClass = { left: "text-left", center: "text-center", right: "text-right" };
 
 export default function PrintReport({ caseItem, template }) {
+  const { settings } = useAppSettings();
   const align = template?.sections?.[0]?.align;
   return (
     <div className="print-sheet mx-auto w-full max-w-[820px] bg-white px-6 py-7 text-[#0F172A] sm:px-10 sm:py-10">
       <header className="border-b-2 border-[#0D9488] pb-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0D9488]">KIST Surgical Command</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0D9488]">{settings.app_name}</p>
             <h1 className="mt-1 font-heading text-[22px] font-bold leading-tight sm:text-[26px]">{template?.title || "Surgical Case Report"}</h1>
             {template?.subtitle ? <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{template.subtitle}</p> : null}
           </div>
@@ -61,7 +65,7 @@ export default function PrintReport({ caseItem, template }) {
                     <span className="w-full text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:w-44 sm:shrink-0">
                       {block.label || block.key}
                     </span>
-                    <span className="flex-1 text-[13px] font-medium text-slate-900">{valueOf(caseItem, block.key)}</span>
+                    <span className="flex-1 text-[13px] font-medium text-slate-900">{valueOf(caseItem, block.key, settings)}</span>
                   </div>
                 );
               })}
@@ -71,7 +75,7 @@ export default function PrintReport({ caseItem, template }) {
       </div>
 
       <footer className="mt-8 flex items-end justify-between gap-4 border-t border-slate-200 pt-3 text-[9px] text-slate-400">
-        <p>KIST Surgical Command · confidential clinical document</p>
+        <p>{settings.app_name} · confidential clinical document</p>
         <p className={alignClass[align || "left"]}>Signature: ______________________</p>
       </footer>
     </div>

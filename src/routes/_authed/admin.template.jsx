@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { usePrintTemplate } from "@/lib/usePrintTemplate";
@@ -35,6 +35,11 @@ function TemplatePage() {
   const { template, loading, save } = usePrintTemplate();
   const { cases } = useClinical();
   const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState(template);
+
+  useEffect(() => {
+    setDraft(template);
+  }, [template]);
 
   const previewCase = cases[0] || SAMPLE;
 
@@ -54,11 +59,11 @@ function TemplatePage() {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <TemplateEditor key={JSON.stringify(template).length} template={template} onSave={handleSave} saving={saving} />
+      <TemplateEditor template={draft} onChange={setDraft} onSave={handleSave} saving={saving} />
       <div>
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Live preview</p>
         <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-          <PrintReport caseItem={previewCase} template={template} />
+          <PrintReport caseItem={previewCase} template={draft} />
         </div>
       </div>
     </div>

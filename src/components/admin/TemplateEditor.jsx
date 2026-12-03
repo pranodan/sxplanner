@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { TEMPLATE_FIELDS, newId } from "@/lib/printTemplate";
 import { cn } from "@/lib/utils";
@@ -10,10 +9,10 @@ const ALIGNMENTS = [
   { value: "right", label: "Right" },
 ];
 
-export default function TemplateEditor({ template, onSave, saving }) {
-  const [draft, setDraft] = useState(template);
+export default function TemplateEditor({ template, onChange, onSave, saving }) {
+  const draft = template;
 
-  const patch = (changes) => setDraft((prev) => ({ ...prev, ...changes }));
+  const patch = (changes) => onChange({ ...draft, ...changes });
 
   const updateSection = (id, changes) =>
     patch({ sections: draft.sections.map((s) => (s.id === id ? { ...s, ...changes } : s)) });

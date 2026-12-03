@@ -43,6 +43,7 @@ export const supabaseAuthMiddleware = createMiddleware({ type: "function" })
 
     return next({
       context: {
+        accessToken: token,
         user: {
           ...profile,
           email: authData.user.email || profile.email,

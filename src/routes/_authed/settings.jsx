@@ -1,42 +1,23 @@
 import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarDays, ImagePlus, Loader2, LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, LogOut, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
 import { consultantMeta } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 import { getSupabaseClient } from "@/lib/supabase";
 import { updateMyProfile } from "@/lib/server-fns";
 import { Image } from "@/components/ui/image";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/settings")({
   component: SettingsPage,
 });
 
-const BEHAVIOURS = [
-  { value: "day_list", title: "Open the day list first", description: "Tapping a date shows that day's cases, then you open a case." },
-  { value: "direct_case", title: "Open the case directly", description: "Tapping a day with a single case jumps straight to the patient record." },
-];
-
 function SettingsPage() {
   const { user, refresh, logout } = useAuth();
-  const [saving, setSaving] = useState(false);
+  const { settings } = useAppSettings();
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
-  const behavior = user?.calendar_click_behavior || "day_list";
-
-  const setBehavior = async (value) => {
-    setSaving(true);
-    try {
-      await updateMyProfile({ data: { calendar_click_behavior: value } });
-      await refresh();
-      toast.success("Calendar behaviour updated");
-    } catch (err) {
-      toast.error(err?.message || "Could not save this preference");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const uploadBackground = async (event) => {
     const file = event.target.files?.[0];
@@ -52,7 +33,9 @@ function SettingsPage() {
         .upload(`${user.id}/background`, file, { upsert: true, contentType: file.type });
       if (uploadError) throw uploadError;
       const { data } = supabase.storage.from("profile-backgrounds").getPublicUrl(`${user.id}/background`);
-      await updateMyProfile({ data: { background_image_url: data.publicUrl } });
+      const imageUrl = new URL(data.publicUrl);
+      imageUrl.searchParams.set("v", String(Date.now()));
+      await updateMyProfile({ data: { background_image_url: imageUrl.toString() } });
       await refresh();
       toast.success("Background updated");
     } catch (err) {
@@ -84,7 +67,7 @@ function SettingsPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
         <h1 className="font-heading text-[clamp(1.4rem,3.5vw,2rem)] font-bold leading-tight">Settings</h1>
-        <p className="text-[11px] text-muted-foreground">Your account, calendar behaviour and appearance.</p>
+        <p className="text-[11px] text-muted-foreground">Your account and appearance.</p>
       </div>
 
       <section className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
@@ -114,43 +97,11 @@ function SettingsPage() {
         </div>
         {user?.mapped_consultant_name ? (
           <p className="mt-2 inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: consultantMeta(user.mapped_consultant_name).color }} />
-            Colour-coded on the calendar
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: consultantMeta(user.mapped_consultant_name, settings).color }} />
+            {consultantMeta(user.mapped_consultant_name, settings).short}
+            {" "}Colour-coded on the calendar
           </p>
         ) : null}
-      </section>
-
-      <section className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
-        <h2 className="flex items-center gap-1.5 font-heading text-sm font-bold">
-          <CalendarDays className="h-4 w-4 text-primary" /> Calendar tap behaviour
-        </h2>
-        <div className="mt-2 space-y-2">
-          {BEHAVIOURS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              disabled={saving}
-              onClick={() => setBehavior(option.value)}
-              className={cn(
-                "flex w-full items-start gap-2.5 rounded-[10px] border p-3 text-left transition-colors",
-                behavior === option.value ? "border-primary bg-accent/60" : "border-[#E2E8F0] bg-white hover:border-primary/40"
-              )}
-            >
-              <span
-                className={cn(
-                  "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2",
-                  behavior === option.value ? "border-primary" : "border-[#CBD5E1]"
-                )}
-              >
-                {behavior === option.value ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
-              </span>
-              <span>
-                <span className="block text-[12.5px] font-semibold">{option.title}</span>
-                <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">{option.description}</span>
-              </span>
-            </button>
-          ))}
-        </div>
       </section>
 
       <section className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
@@ -191,7 +142,7 @@ function SettingsPage() {
           to="/admin"
           className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-card p-3.5 text-[12.5px] font-semibold hover:bg-secondary"
         >
-          <ShieldCheck className="h-4 w-4 text-primary" /> Team access & print template
+          <ShieldCheck className="h-4 w-4 text-primary" /> Superadmin settings, team access & print template
         </Link>
       ) : null}
 

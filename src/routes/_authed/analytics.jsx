@@ -3,8 +3,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, CalendarClock, Users } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { useAuth } from "@/lib/AuthContext";
+import { useAppSettings } from "@/lib/appSettings";
 import { useClinical } from "@/lib/useClinical";
-import { CONSULTANTS, addDays, duplicateIds, highLoadDates, missingFields, todayISO, visibleCases } from "@/lib/clinical";
+import {
+  CONSULTANTS,
+  DUPLICATE_FIELD_LABELS,
+  addDays,
+  consultantMeta,
+  duplicateIds,
+  highLoadDates,
+  missingFields,
+  todayISO,
+  visibleCases,
+} from "@/lib/clinical";
 
 export const Route = createFileRoute("/_authed/analytics")({
   component: AnalyticsPage,
@@ -22,6 +33,7 @@ function Stat({ label, value, hint }) {
 
 function AnalyticsPage() {
   const { user } = useAuth();
+  const { settings } = useAppSettings();
   const { cases: allCases } = useClinical();
   const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
   const today = todayISO();
@@ -30,7 +42,10 @@ function AnalyticsPage() {
   const thisMonth = cases.filter((c) => (c.surgery_date || "").startsWith(monthKey));
   const nextWeek = cases.filter((c) => c.surgery_date >= today && c.surgery_date <= addDays(today, 7));
 
-  const perConsultant = CONSULTANTS.map((c) => ({ name: c.short, value: cases.filter((x) => x.consultant === c.name).length, color: c.color }));
+  const perConsultant = CONSULTANTS.map((c) => {
+    const meta = consultantMeta(c.name, settings);
+    return { name: meta.short, value: cases.filter((x) => x.consultant === c.name).length, color: meta.color };
+  });
 
   const trend = useMemo(() => {
     const buckets = [];
@@ -46,8 +61,8 @@ function AnalyticsPage() {
     return buckets;
   }, [cases]);
 
-  const duplicates = duplicateIds(cases);
-  const heavyDays = highLoadDates(cases, 3);
+  const duplicates = duplicateIds(cases, settings);
+  const heavyDays = highLoadDates(cases, settings.daily_workload_limit);
   const incomplete = cases.filter((c) => missingFields(c).length > 0);
 
   const anesthesia = ["GA", "SAB", "IVA", "Regional (Block)"].map((label) => ({
@@ -138,20 +153,24 @@ function AnalyticsPage() {
             <ul className="mt-2 space-y-1.5 text-[12px]">
               {duplicates.size > 0 ? (
                 <li className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-800">
-                  {duplicates.size} case{duplicates.size === 1 ? "" : "s"} share the same patient, date and procedure —{" "}
+                  {duplicates.size} case{duplicates.size === 1 ? "" : "s"} match the configured fields
+                  {" "}({settings.duplicate_match_fields.map((field) => DUPLICATE_FIELD_LABELS[field]).join(", ")}) —{" "}
                   <Link to="/cases" className="font-semibold underline">
                     review
                   </Link>
                 </li>
               ) : null}
-              {Array.from(heavyDays.entries()).map(([date, count]) => (
-                <li key={date} className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-800">
-                  {date}: a consultant carries {count} cases the same day —{" "}
+              {Array.from(heavyDays.entries()).map(([key, count]) => {
+                const [date, consultantName] = key.split("|");
+                return (
+                <li key={key} className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-800">
+                  {date}: {consultantMeta(consultantName, settings).short} has {count} cases that day (warning threshold: {settings.daily_workload_limit}) —{" "}
                   <Link to="/calendar" search={{ date }} className="font-semibold underline">
                     open day
                   </Link>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </div>

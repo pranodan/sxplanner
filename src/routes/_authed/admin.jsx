@@ -10,6 +10,7 @@ export const Route = createFileRoute("/_authed/admin")({
 const TABS = [
   { to: "/admin", label: "Team access", exact: true },
   { to: "/admin/template", label: "Print template" },
+  { to: "/admin/settings", label: "App settings" },
 ];
 
 function AdminLayout() {
@@ -30,7 +31,7 @@ function AdminLayout() {
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
         <h1 className="font-heading text-[clamp(1.4rem,3.5vw,2rem)] font-bold leading-tight">Superadmin</h1>
-        <p className="text-[11px] text-muted-foreground">Manage who sees which cases, and how reports print.</p>
+        <p className="text-[11px] text-muted-foreground">Manage team access, app-wide settings and printed reports.</p>
       </div>
 
       <div className="inline-flex rounded-full border border-[#E2E8F0] bg-white p-1">

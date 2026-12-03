@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, List, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, List } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useClinical } from "@/lib/useClinical";
-import { addDays, byDate, fmtLong, fmtShort, monthLabel, startOfWeek, todayISO, visibleCases } from "@/lib/clinical";
+import { addDays, byDate, fmtLong, fmtShort, startOfWeek, todayISO, visibleCases } from "@/lib/clinical";
 import MonthMatrix from "@/components/calendar/MonthMatrix";
 import WeekView from "@/components/calendar/WeekView";
 import DayAgenda from "@/components/calendar/DayAgenda";
@@ -26,10 +26,11 @@ function CalendarPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const { cases: allCases, loading } = useClinical();
+  const { cases: allCases } = useClinical();
   const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
 
   const today = todayISO();
+  const agendaRef = useRef(null);
   const [anchor, setAnchor] = useState(search.date || today);
   const [view, setView] = useState("month");
   const [cursor, setCursor] = useState(() => {
@@ -59,9 +60,8 @@ function CalendarPage() {
 
   const selectDate = (iso) => {
     setAnchor(iso);
-    if (user?.calendar_click_behavior === "direct_case") {
-      const items = casesByDate.get(iso) || [];
-      if (items.length === 1) navigate({ to: "/cases/$caseId", params: { caseId: items[0].id } });
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      requestAnimationFrame(() => agendaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
   };
 
@@ -91,45 +91,10 @@ function CalendarPage() {
     else shift(dir);
   };
 
-  const periodLabel =
-    view === "month"
-      ? monthLabel(cursor.year, cursor.month)
-      : view === "week"
-        ? `${fmtShort(startOfWeek(anchor))} – ${fmtShort(addDays(startOfWeek(anchor), 6))}`
-        : fmtLong(anchor);
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="font-heading text-[clamp(1.4rem,3.5vw,2rem)] font-bold leading-tight">Surgical calendar</h1>
-          <p className="text-[11px] text-muted-foreground">{loading && cases.length === 0 ? "Syncing…" : periodLabel}</p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button type="button" onClick={() => shiftPeriod(-1)} aria-label="Previous" className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-muted-foreground">
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAnchor(today);
-              const now = new Date();
-              setCursor({ year: now.getFullYear(), month: now.getMonth() });
-            }}
-            className="h-10 rounded-full border border-[#E2E8F0] bg-white px-3 text-[12px] font-semibold"
-          >
-            Today
-          </button>
-          <button type="button" onClick={() => shiftPeriod(1)} aria-label="Next" className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-muted-foreground">
-            <ChevronRight className="h-4 w-4" />
-          </button>
-          <Link to="/cases/new" className="inline-flex h-10 items-center gap-1 rounded-full bg-primary px-3.5 text-[12px] font-semibold text-white">
-            <Plus className="h-3.5 w-3.5" /> Case
-          </Link>
-        </div>
-      </div>
-
-      <div className="inline-flex rounded-full border border-[#E2E8F0] bg-white p-1">
+        <div className="inline-flex rounded-full border border-[#E2E8F0] bg-white p-1">
         {VIEWS.map((v) => (
           <button
             key={v.key}
@@ -143,11 +108,25 @@ function CalendarPage() {
             {v.label}
           </button>
         ))}
+        </div>
+        {view !== "month" ? (
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => shiftPeriod(-1)} aria-label="Previous period" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-muted-foreground">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={() => shiftPeriod(1)} aria-label="Next period" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-muted-foreground">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {view === "month" ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-8">
+          <div ref={agendaRef} className="order-1 scroll-mt-20 lg:order-2 lg:col-span-4">
+            <DayAgenda date={anchor} cases={dayCases} />
+          </div>
+          <div className="order-2 lg:order-1 lg:col-span-8">
             <MonthMatrix
               year={cursor.year}
               month={cursor.month}
@@ -156,9 +135,6 @@ function CalendarPage() {
               selectedDate={anchor}
               onSelectDate={selectDate}
             />
-          </div>
-          <div className="lg:col-span-4">
-            <DayAgenda date={anchor} cases={dayCases} />
           </div>
         </div>
       ) : null}
@@ -170,7 +146,7 @@ function CalendarPage() {
         </div>
       ) : null}
 
-      {view === "day" ? <DayAgenda date={anchor} cases={dayCases} title="Daily agenda" /> : null}
+      {view === "day" ? <DayAgenda date={anchor} cases={dayCases} /> : null}
 
       {view === "list" ? (
         <div className="space-y-3">

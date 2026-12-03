@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
-import { createCase } from "@/lib/useClinical";
+import { createCase, useClinical } from "@/lib/useClinical";
 import CaseForm from "@/components/cases/CaseForm";
 
 export const Route = createFileRoute("/_authed/cases/new")({
@@ -11,6 +11,7 @@ export const Route = createFileRoute("/_authed/cases/new")({
 
 function NewCasePage() {
   const navigate = useNavigate();
+  const { cases } = useClinical();
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (payload) => {
@@ -42,7 +43,12 @@ function NewCasePage() {
         </div>
       </div>
 
-      <CaseForm onSubmit={submit} onCancel={() => navigate({ to: "/" })} submitting={submitting} />
+      <CaseForm
+        existingCases={cases}
+        onSubmit={submit}
+        onCancel={() => navigate({ to: "/" })}
+        submitting={submitting}
+      />
     </div>
   );
 }

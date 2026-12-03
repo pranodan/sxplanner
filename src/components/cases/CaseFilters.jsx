@@ -1,5 +1,6 @@
 import { SlidersHorizontal, X } from "lucide-react";
-import { ANESTHESIA_OPTIONS, CONSULTANT_NAMES, COVERAGE_OPTIONS, NPO_OPTIONS, SIDE_OPTIONS } from "@/lib/clinical";
+import { ANESTHESIA_OPTIONS, CONSULTANT_NAMES, consultantMeta, COVERAGE_OPTIONS, NPO_OPTIONS, SIDE_OPTIONS } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 
 const selectCls =
   "h-10 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-2.5 text-[12px] text-foreground outline-none focus:border-primary";
@@ -7,6 +8,7 @@ const selectCls =
 export const EMPTY_FILTERS = { q: "", consultant: "", anesthesia: "", side: "", npo: "", coverage: "", from: "", to: "" };
 
 export default function CaseFilters({ filters, onChange }) {
+  const { settings } = useAppSettings();
   const set = (key, value) => onChange({ ...filters, [key]: value });
   const active = Object.values(filters).some(Boolean);
 
@@ -36,7 +38,7 @@ export default function CaseFilters({ filters, onChange }) {
           <option value="">All consultants</option>
           {CONSULTANT_NAMES.map((n) => (
             <option key={n} value={n}>
-              {n}
+              {consultantMeta(n, settings).short}
             </option>
           ))}
         </select>

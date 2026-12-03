@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download, FileSpreadsheet, FileText, Plus } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { useAppSettings } from "@/lib/appSettings";
 import { useClinical } from "@/lib/useClinical";
 import { duplicateIds, searchMatches, visibleCases } from "@/lib/clinical";
 import { downloadCSV, downloadPDF } from "@/lib/export";
@@ -14,12 +15,13 @@ export const Route = createFileRoute("/_authed/cases/")({
 
 function CasesPage() {
   const { user } = useAuth();
+  const { settings } = useAppSettings();
   const { cases: allCases, loading } = useClinical();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
   const filtered = useMemo(() => applyFilters(cases, filters, searchMatches), [cases, filters]);
-  const duplicates = useMemo(() => duplicateIds(filtered), [filtered]);
+  const duplicates = useMemo(() => duplicateIds(cases, settings), [cases, settings]);
 
   const sorted = useMemo(
     () => [...filtered].sort((a, b) => (b.surgery_date || "").localeCompare(a.surgery_date || "")),

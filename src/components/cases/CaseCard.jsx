@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
 import { consultantMeta, fmtShort } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 import { cn } from "@/lib/utils";
 
 export default function CaseCard({ caseItem, showDate = false, duplicate = false, className }) {
-  const meta = consultantMeta(caseItem?.consultant);
+  const { settings } = useAppSettings();
+  const meta = consultantMeta(caseItem?.consultant, settings);
   return (
     <Link
       to="/cases/$caseId"

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, MailPlus, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { CONSULTANT_NAMES } from "@/lib/clinical";
+import { CONSULTANT_NAMES, consultantMeta } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 import { inviteUser, listUsers, updateUserProfile } from "@/lib/server-fns";
 import { Switch } from "@/components/ui/switch";
 
 const selectCls = "h-9 w-full rounded-[8px] border border-[#E2E8F0] bg-white px-2 text-[12px] outline-none focus:border-primary";
 
 export default function UserManager() {
+  const { settings } = useAppSettings();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -132,7 +134,7 @@ export default function UserManager() {
                     <option value="">No consultant mapped</option>
                     {CONSULTANT_NAMES.map((n) => (
                       <option key={n} value={n}>
-                        {n}
+                        {consultantMeta(n, settings).short}
                       </option>
                     ))}
                   </select>

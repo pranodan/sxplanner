@@ -1,5 +1,6 @@
 import { AlertTriangle, Pencil, Phone, Printer, Share2, Trash2 } from "lucide-react";
 import { chronicSummary, consultantMeta, fmtLong, graftSummary, missingFields } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 import { shareSummary } from "@/lib/export";
 import { toast } from "sonner";
 
@@ -22,14 +23,15 @@ function Section({ title, children }) {
 }
 
 export default function CaseDetail({ caseItem, canEdit, canDelete, onEdit, onDelete, onPrint }) {
-  const meta = consultantMeta(caseItem.consultant);
+  const { settings } = useAppSettings();
+  const meta = consultantMeta(caseItem.consultant, settings);
   const missing = missingFields(caseItem);
 
   const share = async () => {
     const text = [
-      `KIST Surgical Case — ${caseItem.patient_name}`,
+      `${settings.app_name} — ${caseItem.patient_name}`,
       `${caseItem.patient_age} yrs · ${caseItem.sex} · ${caseItem.side}`,
-      `Consultant: ${caseItem.consultant}`,
+      `Consultant: ${meta.short}`,
       `Date: ${fmtLong(caseItem.surgery_date)}`,
       `Procedure: ${caseItem.procedure}`,
       `Diagnosis: ${caseItem.diagnosis}`,
@@ -108,7 +110,7 @@ export default function CaseDetail({ caseItem, canEdit, canDelete, onEdit, onDel
       </Section>
 
       <Section title="Surgery">
-        <Row label="Consultant in charge" value={caseItem.consultant} wide />
+        <Row label="Consultant in charge" value={meta.short} wide />
         <Row label="Date of surgery" value={fmtLong(caseItem.surgery_date)} />
         <Row label="Side to be operated" value={caseItem.side} />
         <Row label="Procedure" value={caseItem.procedure} wide />

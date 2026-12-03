@@ -1,7 +1,9 @@
 import { consultantMeta, fmtShort, fmtWeekday, startOfWeek, todayISO } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 import { cn } from "@/lib/utils";
 
 export default function WeekView({ anchor, casesByDate, selectedDate, onSelectDate }) {
+  const { settings } = useAppSettings();
   const start = startOfWeek(anchor);
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(`${start}T12:00:00`);
@@ -36,7 +38,7 @@ export default function WeekView({ anchor, casesByDate, selectedDate, onSelectDa
               <div className="mt-1.5 flex flex-1 flex-col gap-1">
                 {items.length === 0 ? <span className="text-[10px] text-muted-foreground/60">No cases</span> : null}
                 {items.map((c) => {
-                  const meta = consultantMeta(c.consultant);
+                  const meta = consultantMeta(c.consultant, settings);
                   return (
                     <span key={c.id} className="rounded-[5px] px-1.5 py-1 text-[10px] font-medium leading-tight" style={{ backgroundColor: `${meta.color}14`, color: meta.color }}>
                       <span className="block truncate font-semibold">{c.patient_name}</span>

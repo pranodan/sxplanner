@@ -1,5 +1,6 @@
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { CONSULTANTS, consultantMeta } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 
 const TOOLTIP_STYLE = {
   borderRadius: 10,
@@ -9,11 +10,15 @@ const TOOLTIP_STYLE = {
 };
 
 export default function StatsPanel({ cases }) {
-  const perConsultant = CONSULTANTS.map((c) => ({
-    name: c.short,
-    color: c.color,
-    value: cases.filter((x) => x.consultant === c.name).length,
-  }));
+  const { settings } = useAppSettings();
+  const perConsultant = CONSULTANTS.map((c) => {
+    const meta = consultantMeta(c.name, settings);
+    return {
+      name: meta.short,
+      color: meta.color,
+      value: cases.filter((x) => x.consultant === c.name).length,
+    };
+  });
 
   const graftCounts = {};
   for (const c of cases) {
@@ -105,14 +110,18 @@ export default function StatsPanel({ cases }) {
 }
 
 export function ConsultantLegend() {
+  const { settings } = useAppSettings();
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1.5">
-      {CONSULTANTS.map((c) => (
-        <span key={c.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: consultantMeta(c.name).color }} />
-          {c.short}
-        </span>
-      ))}
+      {CONSULTANTS.map((c) => {
+        const meta = consultantMeta(c.name, settings);
+        return (
+          <span key={c.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} />
+            {meta.short}
+          </span>
+        );
+      })}
     </div>
   );
 }

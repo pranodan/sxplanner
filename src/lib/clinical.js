@@ -6,6 +6,13 @@ export const CONSULTANTS = [
 ];
 
 export const CONSULTANT_NAMES = CONSULTANTS.map((c) => c.name);
+export const DEFAULT_DUPLICATE_MATCH_FIELDS = ["patient_name", "surgery_date", "contact_number"];
+export const DUPLICATE_FIELD_LABELS = {
+  patient_name: "Patient name",
+  surgery_date: "Surgery date",
+  procedure: "Procedure",
+  contact_number: "Contact number",
+};
 export const SEX_OPTIONS = ["Male", "Female", "Other"];
 export const SIDE_OPTIONS = ["Left", "Right", "Both"];
 export const ANESTHESIA_OPTIONS = ["GA", "SAB", "IVA", "Regional (Block)"];
@@ -14,8 +21,15 @@ export const GRAFT_OPTIONS = ["Hamstring", "Quadriceps", "BPTB", "Peroneus Longu
 export const CHRONIC_OPTIONS = ["DM", "HTM", "Thyroid", "None", "Any other (mention)"];
 export const COVERAGE_OPTIONS = ["Insurance", "Package"];
 
-export function consultantMeta(name) {
-  return CONSULTANTS.find((c) => c.name === name) || { name: name || "Unassigned", short: name || "Unassigned", color: "#64748B" };
+export function consultantMeta(name, settings) {
+  const consultant = CONSULTANTS.find((item) => item.name === name);
+  if (!consultant) return { name: name || "Unassigned", short: name || "Unassigned", color: "#64748B" };
+  const config = settings?.consultants?.[consultant.name];
+  return {
+    ...consultant,
+    short: config?.display_name || consultant.short,
+    color: config?.color || consultant.color,
+  };
 }
 
 /* ---------- dates (all stored as YYYY-MM-DD, no timezone drift) ---------- */
@@ -119,13 +133,20 @@ export function byDate(cases) {
   return map;
 }
 
-/** ids of cases that look duplicated (same patient + date + procedure) */
-export function duplicateIds(cases) {
+/** ids of cases that match the configured duplicate fields */
+export function duplicateIds(cases, settings) {
   const seen = new Map();
   const dupes = new Set();
+  const fields = Array.isArray(settings?.duplicate_match_fields) && settings.duplicate_match_fields.length
+    ? settings.duplicate_match_fields
+    : DEFAULT_DUPLICATE_MATCH_FIELDS;
   for (const c of cases) {
-    const key = [c.patient_name, c.surgery_date, c.procedure].map((v) => String(v || "").trim().toLowerCase()).join("|");
-    if (!c.patient_name || !c.surgery_date || !c.procedure) continue;
+    const values = fields.map((field) => {
+      const value = String(c[field] || "").trim().toLowerCase();
+      return field === "contact_number" ? value.replace(/\D/g, "") : value;
+    });
+    if (values.some((value) => !value)) continue;
+    const key = values.join("|");
     if (seen.has(key)) {
       dupes.add(c.id);
       dupes.add(seen.get(key));
@@ -137,8 +158,9 @@ export function duplicateIds(cases) {
 }
 
 /** dates where one consultant carries a heavy same-day load */
-export function highLoadDates(cases, threshold = 3) {
+export function highLoadDates(cases, threshold) {
   const counts = new Map();
+  if (!Number.isInteger(threshold) || threshold <= 0) return new Map();
   for (const c of cases) {
     if (!c.surgery_date || !c.consultant) continue;
     const key = `${c.surgery_date}|${c.consultant}`;
@@ -146,9 +168,40 @@ export function highLoadDates(cases, threshold = 3) {
   }
   const heavy = new Map();
   for (const [key, count] of counts) {
-    if (count >= threshold) heavy.set(key.split("|")[0], count);
+    if (count >= threshold) heavy.set(key, count);
   }
   return heavy;
+}
+
+export function caseRuleWarnings(candidate, cases, settings) {
+  const warnings = [];
+  const fields = Array.isArray(settings?.duplicate_match_fields) && settings.duplicate_match_fields.length
+    ? settings.duplicate_match_fields
+    : DEFAULT_DUPLICATE_MATCH_FIELDS;
+  const normalizedValue = (record, field) => {
+    const value = String(record[field] || "").trim().toLowerCase();
+    return field === "contact_number" ? value.replace(/\D/g, "") : value;
+  };
+  const hasDuplicateKey = fields.every((field) => normalizedValue(candidate, field));
+
+  if (
+    hasDuplicateKey &&
+    cases.some((existing) => fields.every((field) => normalizedValue(existing, field) === normalizedValue(candidate, field)))
+  ) {
+    warnings.push("A case already matches the configured duplicate fields.");
+  }
+
+  const limit = settings?.daily_workload_limit;
+  if (Number.isInteger(limit) && limit > 0 && candidate.consultant && candidate.surgery_date) {
+    const total = cases.filter(
+      (item) => item.consultant === candidate.consultant && item.surgery_date === candidate.surgery_date,
+    ).length + 1;
+    if (total >= limit) {
+      warnings.push(`This will bring the consultant's workload to ${total} cases on that day (warning threshold: ${limit}).`);
+    }
+  }
+
+  return warnings;
 }
 
 export function caseLabel(c) {

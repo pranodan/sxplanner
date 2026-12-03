@@ -1,16 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarPlus, AlertTriangle } from "lucide-react";
 import { duplicateIds, fmtLong, missingFields } from "@/lib/clinical";
+import { useAppSettings } from "@/lib/appSettings";
 import CaseCard from "@/components/cases/CaseCard";
 
-export default function DayAgenda({ date, cases, title }) {
-  const duplicates = duplicateIds(cases);
+export default function DayAgenda({ date, cases }) {
+  const { settings } = useAppSettings();
+  const duplicates = duplicateIds(cases, settings);
 
   return (
     <div className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate font-heading text-sm font-bold">{title || "Daily agenda"}</h3>
+          <h3 className="truncate font-heading text-sm font-bold">{settings.agenda_title}</h3>
           <p className="text-[11px] text-muted-foreground">{fmtLong(date)} · {cases.length} case{cases.length === 1 ? "" : "s"}</p>
         </div>
         <Link

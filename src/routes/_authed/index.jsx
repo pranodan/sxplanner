@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Plus, Stethoscope } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { useAppSettings } from "@/lib/appSettings";
 import { useClinical } from "@/lib/useClinical";
 import { addDays, byDate, duplicateIds, fmtLong, missingFields, todayISO, visibleCases } from "@/lib/clinical";
 import TodayDeck from "@/components/dashboard/TodayDeck";
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/_authed/")({
 
 function DashboardPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const { settings } = useAppSettings();
   const { cases: allCases, loading } = useClinical();
   const cases = useMemo(() => visibleCases(allCases, user), [allCases, user]);
 
@@ -27,7 +28,7 @@ function DashboardPage() {
   const [cursor, setCursor] = useState({ year: initial.getFullYear(), month: initial.getMonth() });
 
   const casesByDate = useMemo(() => byDate(cases), [cases]);
-  const duplicates = useMemo(() => duplicateIds(cases), [cases]);
+  const duplicates = useMemo(() => duplicateIds(cases, settings), [cases, settings]);
   const dayCases = casesByDate.get(selectedDate) || [];
 
   const stats = useMemo(() => {
@@ -51,13 +52,7 @@ function DashboardPage() {
     });
   };
 
-  const selectDate = (iso) => {
-    setSelectedDate(iso);
-    if (user?.calendar_click_behavior === "direct_case") {
-      const items = casesByDate.get(iso) || [];
-      if (items.length === 1) navigate({ to: "/cases/$caseId", params: { caseId: items[0].id } });
-    }
-  };
+  const selectDate = (iso) => setSelectedDate(iso);
 
   const matrixProps = {
     year: cursor.year,
