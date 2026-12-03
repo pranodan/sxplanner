@@ -83,7 +83,9 @@ export function AuthProvider({ children }) {
     const activeDataSource = sources.includes(savedSource)
       ? savedSource
       : sources.includes("kist") ? "kist" : sources[0];
-    let onlyMyCases = caseViewSelection?.userId === user?.id ? caseViewSelection.onlyMyCases : null;
+    let onlyMyCases = caseViewSelection?.userId === user?.id
+      ? caseViewSelection?.onlyMyCases ?? null
+      : null;
     if (onlyMyCases === null && user?.id && typeof window !== "undefined") {
       try {
         onlyMyCases = window.localStorage.getItem(`${CASE_VIEW_KEY}:${user.id}`) === "true";
