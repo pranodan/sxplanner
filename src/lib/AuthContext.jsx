@@ -70,7 +70,7 @@ export function AuthProvider({ children }) {
   const value = useMemo(() => {
     const user = data?.user ?? null;
     const sources = allowedSources(user);
-    let savedSource = sourceSelection?.userId === user?.id ? sourceSelection.source : null;
+    let savedSource = sourceSelection?.userId === user?.id ? sourceSelection?.source ?? null : null;
     if (!savedSource && user?.id && typeof window !== "undefined") {
       try {
         savedSource = window.localStorage.getItem(`${ACTIVE_SOURCE_KEY}:${user.id}`);
