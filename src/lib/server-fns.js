@@ -136,7 +136,7 @@ export const listUsers = createServerFn({ method: "GET" })
   .middleware([supabaseAuthMiddleware])
   .handler(async ({ context }) => {
     requireAdmin(context.user);
-    const { data, error } = await getSupabaseAdminClient()
+    const { data, error } = await getSupabaseUserClient(context.accessToken)
       .from("profiles")
       .select("id, email, full_name, approved, role, mapped_consultant_name, can_view_all_cases, data_source")
       .order("email");
@@ -150,7 +150,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     requireAdmin(context.user);
     const { id, ...patch } = data;
-    const { data: profile, error } = await getSupabaseAdminClient()
+    const { data: profile, error } = await getSupabaseUserClient(context.accessToken)
       .from("profiles")
       .update({ ...patch, updated_at: new Date().toISOString() })
       .eq("id", id)
