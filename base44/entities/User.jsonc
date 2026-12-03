@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "name": "User",
+  "properties": {
+    "mapped_consultant_name": {
+      "type": "string",
+      "title": "Mapped consultant",
+      "enum": [
+        "Prof. Dr. Amit Joshi",
+        "Dr. Saurav Dahal",
+        "Dr. Nishchal Rijal",
+        "Dr. Chandra Shekhar Lama"
+      ],
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "can_view_all_cases": {
+      "type": "boolean",
+      "title": "Can view all cases",
+      "default": false,
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "calendar_click_behavior": {
+      "type": "string",
+      "title": "Calendar tap behaviour",
+      "enum": [
+        "day_list",
+        "direct_case"
+      ],
+      "default": "day_list"
+    },
+    "background_image_url": {
+      "type": "string",
+      "title": "Background image"
+    }
+  }
+}

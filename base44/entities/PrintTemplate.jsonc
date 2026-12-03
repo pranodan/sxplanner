@@ -1,0 +1,45 @@
+{
+  "name": "PrintTemplate",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Template name"
+    },
+    "is_active": {
+      "type": "boolean",
+      "title": "Active template",
+      "default": true
+    },
+    "version": {
+      "type": "number",
+      "title": "Version"
+    },
+    "schema_json": {
+      "type": "string",
+      "title": "Template schema (JSON)"
+    }
+  },
+  "required": [
+    "name",
+    "schema_json"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

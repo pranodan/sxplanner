@@ -1,0 +1,219 @@
+{
+  "name": "Case",
+  "type": "object",
+  "properties": {
+    "patient_name": {
+      "type": "string",
+      "title": "Name of the patient"
+    },
+    "patient_age": {
+      "type": "string",
+      "title": "Age of the Patient"
+    },
+    "sex": {
+      "type": "string",
+      "title": "Sex",
+      "enum": [
+        "Male",
+        "Female",
+        "Other"
+      ],
+      "enumColors": [
+        "blue",
+        "pink",
+        "purple"
+      ]
+    },
+    "consultant": {
+      "type": "string",
+      "title": "Consultant in charge",
+      "enum": [
+        "Prof. Dr. Amit Joshi",
+        "Dr. Saurav Dahal",
+        "Dr. Nishchal Rijal",
+        "Dr. Chandra Shekhar Lama"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple",
+        "pink"
+      ]
+    },
+    "chronic_diseases": {
+      "type": "array",
+      "title": "Any Chronic Diseases",
+      "items": {
+        "type": "string"
+      }
+    },
+    "chronic_disease_other": {
+      "type": "string",
+      "title": "Other chronic disease"
+    },
+    "diagnosis": {
+      "type": "string",
+      "title": "Diagnosis"
+    },
+    "surgery_date": {
+      "type": "string",
+      "title": "Date of Surgery",
+      "format": "date"
+    },
+    "side": {
+      "type": "string",
+      "title": "Side to be operated",
+      "enum": [
+        "Left",
+        "Right",
+        "Both"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "procedure": {
+      "type": "string",
+      "title": "Procedure"
+    },
+    "anesthesia": {
+      "type": "string",
+      "title": "Type of Anesthesia",
+      "enum": [
+        "GA",
+        "SAB",
+        "IVA",
+        "Regional (Block)"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green",
+        "yellow"
+      ]
+    },
+    "npo_status": {
+      "type": "string",
+      "title": "NPO status",
+      "enum": [
+        "MNPO",
+        "5AM",
+        "6AM",
+        "7AM"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "graft_harvest": {
+      "type": "array",
+      "title": "Graft Harvest",
+      "items": {
+        "type": "string"
+      }
+    },
+    "graft_other": {
+      "type": "string",
+      "title": "Other graft"
+    },
+    "contact_number": {
+      "type": "string",
+      "title": "Contact Number"
+    },
+    "financial_coverage": {
+      "type": "string",
+      "title": "Financial Coverage",
+      "enum": [
+        "Insurance",
+        "Package"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "package_type": {
+      "type": "string",
+      "title": "Package Type"
+    },
+    "referral_application": {
+      "type": "string",
+      "title": "Referral application"
+    },
+    "implant": {
+      "type": "string",
+      "title": "Implant"
+    }
+  },
+  "required": [
+    "patient_name",
+    "surgery_date",
+    "consultant",
+    "procedure"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.can_view_all_cases": true
+          }
+        },
+        {
+          "data.consultant": "{{user.data.mapped_consultant_name}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

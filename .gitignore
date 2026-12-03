@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.output/
+.vercel/
+.wrangler/
+.env
+.env.*
+!.env.example
+kistsx-d7699be2011d.json
+*.log
+.DS_Store
+src/routeTree.gen.ts

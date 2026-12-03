@@ -1,0 +1,118 @@
+import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { CONSULTANTS, consultantMeta } from "@/lib/clinical";
+
+const TOOLTIP_STYLE = {
+  borderRadius: 10,
+  border: "1px solid #E2E8F0",
+  fontSize: 11,
+  boxShadow: "0 8px 24px rgba(15,23,42,0.08)",
+};
+
+export default function StatsPanel({ cases }) {
+  const perConsultant = CONSULTANTS.map((c) => ({
+    name: c.short,
+    color: c.color,
+    value: cases.filter((x) => x.consultant === c.name).length,
+  }));
+
+  const graftCounts = {};
+  for (const c of cases) {
+    for (const g of c.graft_harvest || []) {
+      const label = g === "Other (mention)" ? c.graft_other || "Other" : g;
+      graftCounts[label] = (graftCounts[label] || 0) + 1;
+    }
+  }
+  const grafts = Object.entries(graftCounts)
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 4);
+  const graftTotal = grafts.reduce((s, g) => s + g.value, 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
+        <h3 className="font-heading text-[13px] font-bold">Cases by consultant</h3>
+        <div className="mt-2 h-[132px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={perConsultant} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+              <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "#475569" }} />
+              <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(13,148,136,0.06)" }} />
+              <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={26}>
+                {perConsultant.map((entry) => (
+                  <Cell key={entry.name} fill={entry.color} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
+        <h3 className="font-heading text-[13px] font-bold">Graft types</h3>
+        {graftTotal === 0 ? (
+          <p className="mt-3 text-xs text-muted-foreground">No graft data recorded yet.</p>
+        ) : (
+          <div className="mt-1 flex items-center gap-3">
+            <div className="h-[104px] w-[104px] shrink-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={grafts} dataKey="value" nameKey="name" innerRadius={28} outerRadius={50} paddingAngle={2} stroke="none">
+                    {grafts.map((entry, i) => (
+                      <Cell key={entry.name} fill={["#0D9488", "#4F46E5", "#2563EB", "#7C3AED"][i % 4]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <ul className="min-w-0 flex-1 space-y-1">
+              {grafts.map((g, i) => (
+                <li key={g.name} className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: ["#0D9488", "#4F46E5", "#2563EB", "#7C3AED"][i % 4] }} />
+                    <span className="truncate text-muted-foreground">{g.name}</span>
+                  </span>
+                  <span className="font-semibold">{g.value}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-[#E2E8F0] bg-card p-3.5">
+        <h3 className="font-heading text-[13px] font-bold">Financial coverage</h3>
+        <div className="mt-2 space-y-2">
+          {["Insurance", "Package"].map((label) => {
+            const count = cases.filter((c) => c.financial_coverage === label).length;
+            const pct = cases.length ? Math.round((count / cases.length) * 100) : 0;
+            return (
+              <div key={label}>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="font-semibold">{count}</span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ConsultantLegend() {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+      {CONSULTANTS.map((c) => (
+        <span key={c.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: consultantMeta(c.name).color }} />
+          {c.short}
+        </span>
+      ))}
+    </div>
+  );
+}
